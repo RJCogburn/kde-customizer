@@ -1,0 +1,108 @@
+id = "org.kdecustomizer.starcitizenunofficial"
+name = "Star Citizen - Unofficial"
+author = ""
+description = "Star Citizen–inspired dark theme: deep-space navy, HUD-cyan accents, art from the official Star Citizen Fankit. This site is not endorsed by or affiliated with the Cloud Imperium or Roberts Space Industries group of companies. All game content and materials are copyright Cloud Imperium Rights LLC and Cloud Imperium Rights Ltd.. Star Citizen®, Squadron 42®, Roberts Space Industries®, and Cloud Imperium® are registered trademarks of Cloud Imperium Rights LLC. All rights reserved."
+version = "1.0"
+icons = "breeze-dark"
+cursors = "breeze_cursors"
+widget_style = "Breeze"
+plasma_style = "default"
+splash = "org.kde.Breeze"
+wallpaper = "SC_Wallpaper_3840x2160_4K_ext_2.jpg"
+konsole = true
+
+[palette]
+background = "#0d151b"
+surface = "#15212a"
+foreground = "#dde8ef"
+accent = "#4fc3e6"
+positive = "#4cc38a"
+neutral = "#e8a640"
+negative = "#e0493c"
+link = ""
+visited = ""
+
+[plasma]
+generate = true
+blur = true
+adaptive_transparency = true
+radius = 2
+opacity = 0.8
+outline = true
+
+[iconset]
+generate = true
+base = "breeze-dark"
+signature = "none"
+style = ""
+signature_dir = ""
+app_icons = "keep"
+custom_dir = "vector-icons"
+
+[cursorset]
+generate = true
+base = "breeze_cursors"
+fill = "background"
+
+[widgets]
+generate = true
+radius = 2
+
+[decoration]
+library = "org.kde.breeze"
+theme = "Breeze"
+buttons_left = "M"
+buttons_right = "IAX"
+generate = true
+radius = 2
+title_height = 28
+title_align = "left"
+border = 1
+button_style = "glyph"
+
+[splash_screen]
+generate = true
+background = "wallpaper"
+text = "STAR CITIZEN"
+
+[login_screen]
+generate = true
+background = "wallpaper"
+clock = true
+
+[boot_splash]
+generate = false
+background = "gradient"
+text = "STAR CITIZEN"
+
+[gtk]
+generate = true
+flatpak = false
+
+[apps]
+kitty = true
+alacritty = true
+wezterm = true
+ghostty = true
+vscode = true
+firefox = true
+thunderbird = true
+
+[light_dark]
+auto = false
+
+[fonts]
+general = "Fira Sans,10"
+fixed = "Hack,10"
+small = "Fira Sans,8"
+toolbar = "Fira Sans,10"
+menu = "Fira Sans,10"
+window_title = "Fira Sans Condensed,11"
+
+[[panels]]
+location = "bottom"
+height = 44
+floating = true
+alignment = "center"
+length_mode = "fill"
+widgets = ["org.kde.plasma.kickoff", "org.kde.plasma.pager", "org.kde.plasma.icontasks", "org.kde.plasma.marginsseparator", "org.kde.plasma.systemtray", "org.kde.plasma.digitalclock", "org.kde.plasma.showdesktop"]

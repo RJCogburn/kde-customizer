@@ -22,6 +22,10 @@ Target system: Plasma 6.8, Qt 6, Python 3.11+ (dev box runs 3.14, CachyOS).
   `/chat/completions` with urllib; one automatic fix-up round when `check()` complains).
 
 ## Icons
+- Re-installs under the same name: running apps (plasmashell) keep KIconLoader's shared pixmap cache, cleared only on
+  reconfigure when an icon folder is newer than `icon-cache.kcache`. install.sh never deletes that file (another app
+  recreates it, newer than the icons), touches `$DATA/icons/<name>` last, then sends `org.kde.KIconLoader.iconChanged`.
+  Panel buttons repaint on hover, so check a reload by hovering, not by a screenshot alone.
 - `iconset.py` — generated icon theme `<Slug>-Icons`: recolors the base theme's folder/place SVGs (hex fills
   near the base's dominant folder hue -> accent, HLS shift) and `Inherits=` the base. Papirus color variants
   (`folder-red*`…) and symbolic icons are skipped. Any icon name present in our theme must exist in all the
@@ -158,7 +162,9 @@ The preview paints into a QImage first, so translucent Plasma surfaces can blur 
 Offscreen screenshots for checking UI changes: `QT_QPA_PLATFORM=offscreen`, `w.grab().save(...)`.
 Start page (`gui/start.py`, stack page 0 when no spec is given): `library.recent()` (`$XDG_STATE_HOME/kde-customizer/
 recent.json`, added on load/save) + `library.starters()` (package data `starters/*.toml`, opened as unsaved new
-themes), thumbnails = an offscreen `Preview` grabbed at 640x400 (cards need a fixed sizeHint: icons arrive later).
+themes; a folder `starters/<name>/theme.toml` brings files and is copied by `copy_starter()` into `themes_dir()`, then
+opened as that saved theme — `1-star-citizen` = Fankit wallpaper/emblem, CIG's terms in its NOTICE.txt, keep the
+exact Fankit notice in its description), thumbnails = an offscreen `Preview` grabbed at 640x400 (cards need a fixed sizeHint: icons arrive later).
 Undo/redo: whole-Theme snapshots (`_commit()` after 0.6 s idle, or before/after AI and image-palette changes);
 a new theme (`_fresh`) resets the history. Problems strip = `ai.check()` 0.4 s after an edit, links `tab:N`.
 `gui/apply_dialog.py` runs install.sh itself: `==> step` lines become a checklist, then "Keep these changes?"

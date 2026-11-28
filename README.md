@@ -79,8 +79,9 @@ Ubuntu, Debian, Fedora, openSUSE and Arch, and attaches the files to the GitHub 
 
 **GUI:** `kdec-gui` (or `kdec-gui mytheme.toml`)
 
-It opens on a start page with your recent themes and nine starting points (five dark, four light), each shown
-as a small preview. Pick one, start from scratch, **From my desktop**, or **From a picture…** (a photo or
+It opens on a start page with your recent themes and ten starting points (six dark, four light), each shown
+as a small preview. One is **Star Citizen - Unofficial**, a fan theme with art from the official Star Citizen
+Fankit; opening it copies it, with its wallpaper and icons, into your themes folder. Pick one, start from scratch, **From my desktop**, or **From a picture…** (a photo or
 artwork becomes the wallpaper and the colors). **Install a shared theme…** (or
 dropping a `.tar.gz` someone exported on the window) unpacks it into your themes folder and opens it; Apply
 then rebuilds it here, so the archive's own script never runs. **Setup check** lists which optional parts
@@ -302,3 +303,10 @@ every key.
 ## License
 
 GPL-3.0-or-later. See [LICENSE](LICENSE).
+
+The Star Citizen starter's wallpaper and launcher emblem
+([`starters/1-star-citizen/`](src/kdecustomizer/starters/1-star-citizen/NOTICE.txt)) belong to Cloud Imperium and are
+used under its Fankit Agreement for non-commercial fan use; they are not covered by the GPL. This project is not
+endorsed by or affiliated with the Cloud Imperium or Roberts Space Industries group of companies. All game content and
+materials are copyright Cloud Imperium Rights LLC and Cloud Imperium Rights Ltd.. Star Citizen®, Squadron 42®, Roberts
+Space Industries®, and Cloud Imperium® are registered trademarks of Cloud Imperium Rights LLC. All rights reserved.

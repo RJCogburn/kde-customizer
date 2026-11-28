@@ -328,7 +328,6 @@ def _copy_lines(theme: Theme) -> list[str]:
               f'"${{XDG_CACHE_HOME:-$HOME/.cache}}"/plasma-svgelements-{name}*']
     if theme.iconset.generate:
         s += _replace_dir("icon theme", "icons", "$DATA/icons", theme.icons_name)
-        s.append('rm -f "${XDG_CACHE_HOME:-$HOME/.cache}"/icon-cache.kcache')
     if theme.cursorset.generate:
         s += _replace_dir("cursor theme", "cursors", "$DATA/icons", theme.cursors_name)
     if theme.widgets.generate:
@@ -393,10 +392,16 @@ def _apply_lines(theme: Theme) -> list[str]:
             "fi",
         ]
     if theme.iconset.generate:
-        # Re-announce the icon theme so running apps reload it even when only its files changed.
-        s += ["CHANGEICONS=\"$(ls /usr/lib/plasma-changeicons /usr/lib/*/plasma-changeicons "
+        # Make running apps (plasmashell too) reload the icons even when only the files changed under the same
+        # theme name. KIconLoader keeps rendered icons in a shared cache (~/.cache/icon-cache.kcache) that it
+        # clears only on reconfigure *and* when an icon folder is newer than that cache. So: never delete the
+        # cache file (another app recreates it at once, newer than the icons, and running apps keep the old
+        # copy mapped), touch the folders last, then send KIconLoader's change signal.
+        s += [f'touch "$DATA/icons" "$DATA/icons/{theme.icons_name}" 2>/dev/null || true',
+              "CHANGEICONS=\"$(ls /usr/lib/plasma-changeicons /usr/lib/*/plasma-changeicons "
               "/usr/libexec/plasma-changeicons 2>/dev/null | head -n1 || true)\"",
-              f'if [[ -n "$CHANGEICONS" ]]; then "$CHANGEICONS" {q(theme.icons_name)} || true; fi']
+              f'if [[ -n "$CHANGEICONS" ]]; then "$CHANGEICONS" {q(theme.icons_name)} || true; fi',
+              "dbus-send --session --type=signal /KIconLoader org.kde.KIconLoader.iconChanged int32:0 || true"]
     if theme.cursorset.generate:
         # LnF sets it only when the global theme changes; this also makes KWin reload it now
         s.append(f"plasma-apply-cursortheme {q(theme.cursors_name)} || true")
