@@ -1,8 +1,10 @@
-"""Recently opened theme specs and the built-in starting points (`starters/*.toml`), for the GUI's start page."""
+"""Recently opened theme specs and the built-in starting points (`starters/*.toml`, or `starters/<name>/theme.toml`
+with its own files), for the GUI's start page."""
 from __future__ import annotations
 
 import json
 import os
+import re
 from importlib import resources
 from pathlib import Path
 
@@ -113,9 +115,33 @@ def unpack_shared(archive: str | Path, dest_root: Path) -> Path:
 
 
 def starters() -> list[Path]:
-    """The theme specs shipped with the app, sorted by file name (dark ones first: 1-*, then light: 2-*)."""
+    """The theme specs shipped with the app, sorted by name (dark ones first: 1-*, then light: 2-*). A starter is
+    `starters/<name>.toml`, or a folder `starters/<name>/theme.toml` when it brings files (wallpaper, icons)."""
     d = resources.files("kdecustomizer") / "starters"
     try:
-        return sorted((Path(str(f)) for f in d.iterdir() if f.name.endswith(".toml")), key=lambda p: p.name)
+        found = [Path(str(f)) for f in d.iterdir() if f.name.endswith(".toml")]
+        found += [Path(str(f)) / "theme.toml" for f in d.iterdir() if (Path(str(f)) / "theme.toml").is_file()]
     except (OSError, FileNotFoundError):
         return []
+    return sorted(found, key=lambda p: p.parent.name if p.name == "theme.toml" else p.name)
+
+
+def has_files(starter: Path) -> bool:
+    """A starter that brings its own files (a folder): opening it copies the folder, see copy_starter."""
+    return starter.name == "theme.toml" and starter.parent.parent.name == "starters"
+
+
+def copy_starter(starter: Path, dest_root: Path) -> Path:
+    """Copy a folder starter into dest_root/<theme name> (…-2, -3 if taken) and return its theme.toml there, so its
+    wallpaper and icons live next to the user's theme instead of inside the app (an AppImage's files vanish)."""
+    import shutil
+
+    from . import spec
+    name = re.sub(r'[/\\:*?"<>|]+', "-", spec.load(starter).name).strip(" .-") or starter.parent.name
+    dest = dest_root / name
+    n = 1
+    while dest.exists():
+        n += 1
+        dest = dest_root / f"{name}-{n}"
+    shutil.copytree(starter.parent, dest, ignore=shutil.ignore_patterns(".*", "__pycache__"))
+    return dest / "theme.toml"

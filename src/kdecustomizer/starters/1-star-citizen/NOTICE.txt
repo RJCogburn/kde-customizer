@@ -1,0 +1,14 @@
+Star Citizen - Unofficial: a fan theme
+
+This site is not endorsed by or affiliated with the Cloud Imperium or Roberts Space Industries group of
+companies. All game content and materials are copyright Cloud Imperium Rights LLC and Cloud Imperium Rights
+Ltd.. Star Citizen®, Squadron 42®, Roberts Space Industries®, and Cloud Imperium® are registered trademarks of
+Cloud Imperium Rights LLC. All rights reserved.
+
+The wallpaper (SC_Wallpaper_3840x2160_4K_ext_2.jpg) and the launcher emblem (vector-icons/start-here*.png) come
+from the official Star Citizen Fankit (robertsspaceindustries.com/fankit) and are used under its Fankit
+Agreement: non-commercial fan use only. They belong to Cloud Imperium and are NOT covered by KDE Customizer's
+GNU GPL license; that license does not grant any rights to them.
+
+The other icons in vector-icons/ and the theme settings (theme.toml) were made for KDE Customizer and are
+under its GPL like the rest of the program.

@@ -198,16 +198,24 @@ class FileActions:
             self.load(path)
 
     def open_starter(self, path: Path) -> None:
-        """A built-in starting point opens as a new, unsaved theme (first Save names it)."""
+        """A built-in starting point opens as a new, unsaved theme (first Save names it). One that brings its own
+        files (wallpaper, icons) is copied into the themes folder first and opens as that saved theme."""
         if not self._confirm_discard():
             return
+        path = Path(path)
+        copied = library.has_files(path)
         try:
+            if copied:
+                path = library.copy_starter(path, system.themes_dir())
             theme = spec.load(path)
         except Exception as e:
             QMessageBox.critical(self, "Load failed", str(e))
             return
-        self.path = None
+        self.path = path if copied else None
         self._fresh(theme, False)
+        if copied:
+            library.add_recent(path)
+            self.statusBar().showMessage(f"“{theme.name}” copied to {path.parent} with its files.", 8000)
 
     def install_shared(self, archive: Path | None) -> None:
         """Unpack a theme someone exported into the themes folder and open its spec (Apply rebuilds it here)."""

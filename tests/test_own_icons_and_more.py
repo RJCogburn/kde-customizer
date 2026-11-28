@@ -73,6 +73,18 @@ def test_own_icons_win_and_png_is_wrapped(midnight, base, mine, tmp_path):
     assert 'width="40" height="40"' in wrapped and 'y="10"' in wrapped and "data:image/png;base64," in wrapped
 
 
+def test_install_makes_running_apps_reload_changed_icons(midnight, base, tmp_path):
+    """Re-installing a theme under the same name must reach running apps (plasmashell kept showing old icons):
+    the icon cache file is left alone, the folders are touched after the copy, then KIconLoader is told."""
+    midnight.iconset.generate, midnight.iconset.base = True, base
+    sh = (build.build(midnight, tmp_path / "b") / "install.sh").read_text()
+    assert "icon-cache.kcache" not in sh
+    copy = sh.index(f'"$DATA/icons/{midnight.icons_name}"')
+    touch = sh.index(f'touch "$DATA/icons" "$DATA/icons/{midnight.icons_name}"')
+    signal = sh.index("org.kde.KIconLoader.iconChanged")
+    assert copy < touch < signal
+
+
 def test_names_catalog_index_and_typos(base, mine):
     assert len(iconnames.CATALOG) == len(iconnames.PURPOSE) > 150                   # no name listed twice
     assert set(iconnames.CATEGORY.values()) == set(iconnames.CONTEXTS)

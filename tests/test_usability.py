@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from conftest import EXAMPLE, pyside6
-from kdecustomizer import ai, cli, color, imagepalette, installed, library, spec
+from kdecustomizer import ai, build, cli, color, imagepalette, installed, library, spec
 from kdecustomizer.generators import lookandfeel
 
 
@@ -38,6 +38,31 @@ def test_starters_are_readable_and_distinct():
     for t in themes:
         assert not [p for p in ai.check(t, {}) if "contrast" in p], t.name
         assert not spec.is_placeholder_name(t.name) and t.description
+
+
+def test_folder_starter_is_copied_with_its_files(tmp_path):
+    """A starter that brings files (Star Citizen: wallpaper + own icons) is copied into the themes folder, so the
+    theme never points inside the app; a second copy gets its own folder; it builds with no build-machine paths."""
+    sc = next(p for p in library.starters() if p.parent.name == "1-star-citizen")
+    assert library.has_files(sc) and not any(library.has_files(p) for p in library.starters() if p != sc)
+    assert "not endorsed by or affiliated with the Cloud Imperium" in spec.load(sc).description   # Fankit §2g
+    first = library.copy_starter(sc, tmp_path / "themes")
+    second = library.copy_starter(sc, tmp_path / "themes")
+    assert first.parent.name == "Star Citizen - Unofficial" and second.parent.name.endswith("-2")
+    t = spec.load(first)
+    assert Path(t.wallpaper).is_file() and Path(t.wallpaper).parent == first.parent
+    assert Path(t.iconset.custom_dir) == first.parent / "vector-icons"
+    assert (first.parent / "NOTICE.txt").is_file()
+    assert t.iconset.base == "breeze-dark"           # ships with every Plasma (Papirus doesn't): the build needs it
+    d = tmp_path / "usr-share" / "icons" / "breeze-dark"            # a stand-in for it in this test's XDG dirs
+    (d / "48" / "places").mkdir(parents=True)
+    (d / "index.theme").write_text("[Icon Theme]\nName=breeze-dark\nDirectories=48/places\n\n"
+                                   "[48/places]\nSize=48\nContext=Places\nType=Fixed\n")
+    (d / "48" / "places" / "folder-red.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg"/>')
+    out = build.build(t, tmp_path / "b")
+    assert (out / "custom-icons" / "start-here-kde.png").is_file()
+    assert (out / "custom-icons" / "org.kde.dolphin.svg").is_file()
+    assert str(tmp_path) not in (out / "install.sh").read_text()
 
 
 # --- installed themes ---------------------------------------------------------------------------
@@ -191,6 +216,17 @@ def test_start_page_and_starters(blank, qapp):
     for _ in range(30):
         qapp.processEvents()
     assert blank.start.recent.count() == 1 and not blank.start.recent.item(0).icon().isNull()
+
+
+@gui
+def test_folder_starter_opens_as_a_saved_copy(blank, qapp):
+    from kdecustomizer import system
+    row = next(i for i in range(blank.start.starters.count())
+               if Path(blank.start.starters.item(i).data(0x0100)).parent.name == "1-star-citizen")
+    blank.start.starters.itemClicked.emit(blank.start.starters.item(row))
+    assert blank.stack.currentIndex() == 1 and blank.path is not None and not blank.dirty
+    assert blank.path.parent.parent == system.themes_dir() and (blank.path.parent / "vector-icons").is_dir()
+    assert library.recent()[0] == blank.path.resolve()
 
 
 @gui
