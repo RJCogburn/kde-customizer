@@ -44,8 +44,8 @@ It needs KDE Plasma 6 on x86_64.
 | Your system | Download | Install |
 | --- | --- | --- |
 | Arch, CachyOS, Manjaro, EndeavourOS | `kde-customizer-<ver>-1-any.pkg.tar.zst` | `sudo pacman -U ./kde-customizer-*.pkg.tar.zst` (or build it yourself: `makepkg -si` next to [`PKGBUILD`](packaging/aur/PKGBUILD)) |
-| Ubuntu, Kubuntu, KDE neon, Debian | `kde-customizer_<ver>_amd64.deb` | `sudo apt install ./kde-customizer_*.deb` |
-| Fedora KDE, openSUSE | `kde-customizer-<ver>.x86_64.rpm` | `sudo dnf install ./kde-customizer-*.rpm` / `sudo zypper install ./kde-customizer-*.rpm` |
+| Ubuntu, Kubuntu, KDE neon, Debian | `kde-customizer_<ver>-1_amd64.deb` | `sudo apt install ./kde-customizer_*.deb` |
+| Fedora KDE, openSUSE | `kde-customizer-<ver>-1.x86_64.rpm` | `sudo dnf install ./kde-customizer-*.rpm` / `sudo zypper install ./kde-customizer-*.rpm` |
 | Any distribution, no root | `kde-customizer-<ver>-x86_64.tar.gz` | `tar xzf kde-customizer-*.tar.gz && ./kde-customizer-*/install.sh` |
 | Any distribution, single file | `KDE_Customizer-<ver>-x86_64.AppImage` | `chmod +x KDE_Customizer-*.AppImage` and run it |
 
@@ -131,6 +131,7 @@ kdec build mytheme.toml                # -> build/<Name>/
 kdec apply mytheme.toml --dry-run      # show what would change
 kdec apply mytheme.toml [--layout]     # install + apply (--layout also replaces your panels)
 kdec apply mytheme.toml --skip gtk --skip boot   # leave parts as they are this time (see kdec apply -h)
+kdec layout mytheme.toml               # only the panels and wallpaper, live (no install)
 kdec export mytheme.toml               # shareable <Name>.tar.gz including the wallpaper
 kdec export mytheme.toml --store       # files for store.kde.org, one per part, + UPLOAD.md
 kdec check mytheme.toml                # readability (contrast) and missing-theme warnings
