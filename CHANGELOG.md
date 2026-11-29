@@ -1,0 +1,175 @@
+# Changelog
+
+What changed in each release of KDE Customizer. Downloads for every version are on the
+[releases page](https://github.com/RJCogburn/kde-customizer/releases).
+
+## Unreleased
+
+- Every push and pull request is now tested: the test suite runs and every example and starter theme is built.
+
+## 0.1.27 — 2026-11-28
+
+- New starter **Star Citizen – Unofficial**: deep navy with HUD-cyan accents, a 4K wallpaper and launcher emblem
+  from the official Star Citizen Fankit, and a hand-drawn icon set (folders with open, drag and locked states, a
+  trash that turns red when full, terminal, browser, settings). The Fankit assets belong to CIG and are not
+  covered by the GPL; see the starter's NOTICE.txt.
+- Starters can bring their own files. Opening one copies it into your themes folder as a saved theme.
+- Changed icons show up right after re-applying a theme, without restarting Plasma.
+- More icon names: open states of the special folders, `folder-drag-accept`, `folder-home`, Konsole.
+
+## 0.1.26 — 2026-11-28
+
+- Updated README screenshots.
+
+## 0.1.25 — 2026-11-28
+
+- **Your own icons**: point a theme at a folder of `<icon-name>.svg|png` files and they go on top of the
+  generated set (`kdec icons --custom DIR`).
+- **Icon Names** window and `kdec icon-names`: every icon name, what it's for, and warnings for typos.
+- The wallpaper is installed as a Plasma wallpaper package, so it survives a layout reset in System Settings
+  instead of turning back into Breeze's default.
+- Global themes carry their own preview pictures in System Settings.
+- Failed Applies are explained in plain words.
+- The Apply summary says when no admin password will be needed.
+- Installed themes show "changed since installed" with an Update button.
+- Undo Apply can go back to earlier restore points.
+- Find a setting (Ctrl+F), color-blindness preview, a notice when a new release is out (AppImage and
+  tarball), and export for the KDE Store.
+- Faster: cached icon lookups, icon previews built in the background, shared wallpaper scaling, faster
+  cursor builds.
+
+## 0.1.24 — 2026-11-28
+
+- Editor sections are a sidebar, all visible at any window width.
+- Unsaved changes are kept while you edit; the start page offers to recover them after a crash.
+- Apply lists what will change, with a checkbox per part to leave alone this time (remembered per theme).
+  On the command line: `kdec apply --skip PART`.
+- **Compare with my desktop**: your current desktop and the theme side by side, with a draggable divider.
+- **Setup check** (`kdec doctor`): which optional tools are installed, with install commands for your distro.
+- Install a shared theme from a `.tar.gz`, also by drag and drop. It is rebuilt on your machine; the
+  archive's own install script never runs.
+- Colors › Variations: nearby palettes to pick from, all readable.
+- Fixed: the login screen was skipped when both Plasma Login Manager and SDDM were present.
+
+## 0.1.23 — 2026-11-28
+
+- Start page layout fixes: no gap under recent themes, no needless scrollbar, columns fill the width.
+
+## 0.1.22 — 2026-11-27
+
+- Fixed the start page refreshing before thumbnails finished loading.
+
+## 0.1.21 — 2026-11-27
+
+- Updated README screenshot.
+
+## 0.1.20 — 2026-11-27
+
+- **Start page** with recent themes and nine starting points (5 dark, 4 light).
+- Undo and redo for every edit, AI changes included.
+- A problems strip above the editor (contrast, missing themes) that links to the setting to fix.
+- Apply shows a step-by-step checklist, then asks **"Keep these changes?"** and undoes them after 20 seconds
+  unless you keep them.
+- **Installed themes** manager and `kdec installed [--remove NAME]`.
+- **Colors from an image** (GUI button, `kdec palette`).
+
+## 0.1.19 — 2026-11-25
+
+- **Undo an install**: every Apply saves a restore point first. `kdec revert` or "Undo Apply" goes back.
+- **Light and dark**: build the opposite variant from the same colors and let Plasma switch on its day/night
+  schedule. GTK 4, kitty, Ghostty, Alacritty, Konsole and Firefox follow along.
+- **Firefox and Thunderbird** in the theme's colors.
+- **AI wallpaper** in the theme's palette (`kdec wallpaper`, or "Make…" in the editor), using your local image AI.
+- 12 more tweak presets.
+
+## 0.1.18 — 2026-11-24
+
+- Choose the image AI's checkpoint for icons (Fooocus, A1111/Forge, ComfyUI), or let it pick one.
+
+## 0.1.17 — 2026-11-24
+
+- AI icon cut-outs use a segmentation model when one is available. Raw renders are kept, so backgrounds can be
+  re-cut without the GPU.
+
+## 0.1.16 — 2026-11-24
+
+- **Terminals and editors**: kitty, Alacritty, WezTerm, Ghostty and VS Code themes, wherever they're installed.
+- **Restyled app icons**: every app icon's background plate redrawn in the theme's colors, logos kept.
+- New themes live in `~/Documents/KDE Themes/<Name>/`.
+- Fixed: AI-made app icons never showed up in KDE.
+
+## 0.1.15 — 2026-11-24
+
+- **Boot splash**: a Plymouth theme in the palette, with a working disk-unlock prompt.
+
+## 0.1.14 — 2026-11-24
+
+- **GTK 4 / libadwaita** apps in the theme's colors.
+
+## 0.1.13 — 2026-11-24
+
+- Automated test suite.
+- Arch package: added the missing `qt6-svg` dependency.
+
+## 0.1.12 — 2026-11-24
+
+- **SDDM** login screen support.
+- More tweak presets.
+
+## 0.1.11 — 2026-11-24
+
+- Preview shows the calendar, system tray and dialog popups.
+
+## 0.1.10 — 2026-11-24
+
+- Tweaks editor and a launcher menu preview.
+
+## 0.1.9 — 2026-11-24
+
+- `kdec snapshot`: start a theme from your current desktop.
+
+## 0.1.8 — 2026-11-24
+
+- Themed **Plasma Login** screen.
+
+## 0.1.7 — 2026-11-24
+
+- Generated **cursor theme** from the palette.
+
+## 0.1.6 — 2026-11-23
+
+- Generated **splash screen** from the palette.
+
+## 0.1.5 — 2026-11-23
+
+- Generated **Kvantum app style** from the palette.
+
+## 0.1.4 — 2026-11-23
+
+- Generated **window decoration** (Aurorae) from the palette.
+- The Arch package is attached to each release (`pacman -U`).
+
+## 0.1.3 — 2026-11-23
+
+- Plasma style shapes: corner radius, opacity and outline.
+
+## 0.1.2 — 2026-11-13
+
+- Much faster icon preview (a 772 ms UI stall down to 47 ms on large icon themes).
+
+## 0.1.1 — 2026-11-13
+
+- Packages for every major distribution: AppImage, .deb, .rpm, .tar.gz and Arch.
+- openSUSE: added the missing `libgthread` dependency.
+
+## 0.1.0 — 2026-11-13
+
+First release.
+
+- One TOML file describes a whole Plasma 6 theme: colors, Plasma style, Konsole, panels, wallpaper and
+  Look-and-Feel package.
+- `kdec` command line and a GUI editor with a live preview.
+- AI-assisted design (your Claude Code login by default; Claude, OpenAI, Gemini, OpenRouter, Ollama, LM Studio),
+  from a description, reference images, PDFs, documents or links.
+- Generated icon sets: a recolored base theme plus AI-made signature icons.
+- Shareable exports that install without this tool.

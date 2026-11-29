@@ -312,7 +312,9 @@ Everything planned is built. Ideas: SDDM themes for distros without Plasma Login
 /opt/kde-customizer). `packaging/aur/PKGBUILD` builds from source against Arch's pyside6. CI:
 `.github/workflows/release.yml` on `v*` tags (build, makepkg, install tests on 7 distros, attach to release; the
 makepkg result is attached too as the Arch package, since the AUR has no account for this yet).
-Release = bump version in `pyproject.toml` + `src/kdecustomizer/__init__.py` + `packaging/aur/PKGBUILD`, tag.
+Release = bump version in `pyproject.toml` + `src/kdecustomizer/__init__.py` + `packaging/aur/PKGBUILD`, rename
+`CHANGELOG.md`'s "Unreleased" to "<version> — <date>" (release.yml uses that section as the release notes), tag.
+Add user-facing changes under "Unreleased" as they land.
 `trim-runtime.sh` must leave every Qt lib resolving inside the bundle — it checks with ldd.
 
 ## Wallpaper and Global Theme pictures
