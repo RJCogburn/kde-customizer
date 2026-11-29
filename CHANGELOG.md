@@ -5,6 +5,14 @@ What changed in each release of KDE Customizer. Downloads for every version are 
 
 ## Unreleased
 
+- **Use any AI.** Design with AI now works with command-line agents (Claude Code, OpenAI Codex CLI, Gemini CLI,
+  GitHub Copilot CLI, opencode, or any command you enter), AI services (Claude, Gemini, OpenAI, OpenRouter) and
+  models on your own computer (Ollama, LM Studio, llama.cpp, or any OpenAI-compatible server).
+- **First-run AI setup:** the start page and the AI box offer “Choose an AI…”; the window shows which AIs are ready on
+  this computer, picks the best one, lists a local server's models and has a Test button.
+- `kdec ai-setup` lists the choices and saves one (`--use`); the GUI and `kdec ai` share the choice
+  (`~/.config/kdecustomizer/ai.json`). `kdec ai` uses it by default. `kdec doctor` reports which AIs are ready.
+
 ## 0.1.31 — 2026-11-29
 
 - **Panels stay on their own monitor**: when a monitor goes to sleep it can disconnect, and Plasma moves its panel
