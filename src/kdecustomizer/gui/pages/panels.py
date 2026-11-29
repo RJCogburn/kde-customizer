@@ -72,8 +72,39 @@ class PanelsPage(FormHelpers):
         wrow.addWidget(remw)
         f.addRow(wrow)
         v.addWidget(self.panel_box)
+        self._panels_keeper(v)
         v.addStretch()
         return scroll(page)
+
+    def _panels_keeper(self, v) -> None:
+        """Panels › Multiple monitors: the panel keeper (a setting of this computer, not of the theme)."""
+        from ... import panelkeeper
+        f = self._group("Multiple monitors", v)
+        self.keeper = QCheckBox("Keep each panel on its own monitor")
+        self.keeper.setToolTip("When a monitor goes to sleep it can disconnect, and Plasma moves its panel to "
+                               "another screen and leaves it there. This puts panels back when their monitor "
+                               "returns (the panels restart for a moment). Panels you move yourself stay where "
+                               "you put them.")
+        self.keeper.setChecked(panelkeeper.enabled())
+        self.keeper.toggled.connect(self._keeper_toggled)
+        f.addRow(self.keeper)
+        note = QLabel("A setting of this computer, not of the theme: it applies right away and isn't shared.")
+        note.setWordWrap(True)
+        note.setStyleSheet("color: palette(placeholder-text)")
+        f.addRow(note)
+
+    def _keeper_toggled(self, on: bool) -> None:
+        from PySide6.QtWidgets import QMessageBox
+        from ... import panelkeeper
+        try:
+            msg = panelkeeper.enable() if on else panelkeeper.disable()
+        except RuntimeError as e:
+            QMessageBox.warning(self, "Panel keeper", str(e))
+            self.keeper.blockSignals(True)
+            self.keeper.setChecked(not on)
+            self.keeper.blockSignals(False)
+            return
+        self.statusBar().showMessage(msg[:1].upper() + msg[1:], 6000)
 
     def _panel_label(self, p: spec.Panel) -> str:
         return f"{p.location.title()} panel · {p.height}px{' · floating' if p.floating else ''}"

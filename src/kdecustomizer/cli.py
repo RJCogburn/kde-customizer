@@ -187,6 +187,20 @@ def cmd_doctor(a) -> int:
     return 1 if any(c.required and not c.ok for c in checks) else 0
 
 
+def cmd_panel_keeper(a) -> int:
+    """Keep each panel on its own monitor (a systemd user service on this computer)."""
+    from . import panelkeeper
+    if a.action == "run":
+        panelkeeper.run(dry_run=a.dry_run)
+    elif a.action == "on":
+        print(panelkeeper.enable())
+    elif a.action == "off":
+        print(panelkeeper.disable())
+    else:
+        print(panelkeeper.status())
+    return 0
+
+
 def cmd_layout(a) -> int:
     """Run only the panel/wallpaper layout script against the live shell."""
     out = builder.build(spec.load(a.spec), a.out)
@@ -413,6 +427,13 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--list", action="store_true", help="list restore points")
     s.add_argument("--dry-run", action="store_true", help="print the restore script instead of running it")
     s.set_defaults(fn=cmd_revert)
+
+    s = sub.add_parser("panel-keeper", help="keep each panel on its own monitor when monitors sleep and come back")
+    s.add_argument("action", choices=["on", "off", "status", "run"], nargs="?", default="status",
+                   help="on/off = start/stop the background service (with every login); status = where each panel "
+                        "is and belongs; run = the service itself")
+    s.add_argument("--dry-run", action="store_true", help="with run: only print what it would move")
+    s.set_defaults(fn=cmd_panel_keeper)
 
     s = sub.add_parser("installed", help="list the themes kde-customizer installed, or remove one")
     s.add_argument("--remove", metavar="NAME", help="remove this theme (name, id or slug) and all its parts")
