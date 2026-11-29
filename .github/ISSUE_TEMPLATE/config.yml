@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Questions, theme showcases and ideas
+    url: https://github.com/RJCogburn/kde-customizer/discussions
+    about: Ask and share in Discussions
