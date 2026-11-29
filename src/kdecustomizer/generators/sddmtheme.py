@@ -325,7 +325,8 @@ Rectangle {{
                 visible: root.typingName
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
-                text: tr.welcomeText.arg(sddm.hostName)
+                // no host name (containers, some live systems): no dangling "Welcome to"
+                text: sddm.hostName ? tr.welcomeText.arg(sddm.hostName) : tr.promptUser
                 color: "{to_hex(fg)}"
                 font.family: root.family
                 font.pixelSize: root.u * 2
