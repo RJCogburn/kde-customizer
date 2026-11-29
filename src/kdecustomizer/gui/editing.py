@@ -76,6 +76,9 @@ class Editing:
             ff.edit.setText(getattr(t.fonts, k))
         self._fill_panel_list()
         self._tweaks_to_form(t.tweaks)
+        self._motion_to_form(t)
+        self.text_opposite.setText(t.light_dark.wallpaper)
+        self.text_opposite.setEnabled(t.light_dark.auto)
         self.icons_tab.load(t)
         self.text["icons"].setEnabled(not t.iconset.generate)
         self._loading = False
@@ -119,6 +122,8 @@ class Editing:
         t.gtk.flatpak = self.g_flatpak.isChecked()
         t.light_dark.auto = self.light_dark.isChecked()
         t.tweaks = self._tweaks_from_form()
+        self._motion_from_form(t)
+        t.light_dark.wallpaper = self.text_opposite.text().strip()
         for k, w in self.deco.items():
             setattr(t.decoration, k, w.text().strip())
         d = t.decoration
@@ -253,7 +258,7 @@ class Editing:
         except Exception:           # half-typed values: check again on the next edit
             return
         tabs = {"contrast": 1, "iconset": 3, "icons": 2, "cursor": 2, "widget": 2, "plasma": 2, "splash": 2,
-                "login": 2, "wallpaper": 2}
+                "login": 2, "wallpaper": 2, "light_dark": 2, "sounds": 6}
 
         def tab(p: str) -> int:
             return next((i for k, i in tabs.items() if p.startswith(k) or p.split()[0].startswith(k)), 1)

@@ -24,12 +24,20 @@ From about seven palette colors, one theme spec generates:
 - a **global theme** package (icons, cursors, app style, window decoration, splash)
 - a **panel layout**: position, size, floating or dock-style, and widget order
 - a matching **Konsole** color scheme and profile
+- **system sounds** (opt-in): a sound theme synthesized to fit the palette (login, notifications, warnings,
+  errors, devices, battery, trash, screenshots) in a soft, crisp, retro or ambient voice, or your own sound files
+- **window animations** (opt-in): windows pop, slide, zoom or glitch open and closed (a KWin effect), plus the
+  minimize and desktop-switch effects, wobbly windows and the overall animation speed
+- an **animated wallpaper** (opt-in): drifting aurora clouds, rising particles, a scanning grid or rolling waves
+  in your colors; it follows light/dark switching and stands still under maximized windows
 - matching **kitty, Alacritty, WezTerm, Ghostty and VS Code** themes (where installed; your configs are kept, and
   switched-off apps are restored)
+- a matching **Kate / KWrite / KDevelop** editor color theme (where installed)
 - matching **Firefox** (and LibreWolf) and **Thunderbird**: toolbars, tabs, address bar and menus, through each
   profile's `userChrome.css` (restart the browser to see it)
 - **light and dark versions** (opt-in): the opposite version is built from the same hues, and Plasma switches
-  between the two at sunrise and sunset; GTK apps, terminals and Konsole switch with it
+  between the two at sunrise and sunset; GTK apps, terminals, Kate and Konsole switch with it, and the wallpaper
+  can have a second picture for the other version
 - a **wallpaper** rendered in your palette by your local image AI (optional)
 - matching **GNOME / GTK 4 apps** (libadwaita colors in `~/.config/gtk-4.0`; optionally for Flatpak apps too)
 - **fonts**, title-bar buttons and any raw KDE setting (`[tweaks]`)
@@ -104,8 +112,8 @@ people with red-, green- or blue-blindness (or no color vision) see it, to check
 errors still look different.
 
 **Apply to desktop** first lists what will change, with a checkbox for each part you can leave as it is this
-time (wallpaper, panels, GTK apps, terminals, Firefox/Thunderbird, VS Code, tweaks, login screen, boot
-splash); it remembers your choice per theme, and says whether you'll be asked for the admin password (only when
+time (wallpaper, panels, GTK apps, terminals, Firefox/Thunderbird, VS Code, Kate, sounds, animations, tweaks,
+login screen, boot splash); it remembers your choice per theme, and says whether you'll be asked for the admin password (only when
 the login screen or boot splash changed). Then it installs the theme and switches to it, showing each step. If
 something fails, it says in plain words what probably went wrong (a missing tool, a full disk, a cancelled
 password prompt…) and what to do.
@@ -164,7 +172,8 @@ rather than Breeze. Apply a theme again to update ones installed with older vers
 Someone you share an export with only needs `tar xzf Name.tar.gz && ./Name/install.sh`.
 Themes with `[login_screen]` or `[boot_splash]` ask for the admin password once (only when those parts changed).
 `./install.sh` leaves a part exactly as it is with `--no-login`, `--no-boot`, `--no-wallpaper`, `--no-gtk`,
-`--no-terminals`, `--no-browsers`, `--no-vscode` or `--no-tweaks` (the header of install.sh lists them).
+`--no-terminals`, `--no-browsers`, `--no-vscode`, `--no-editors`, `--no-sounds`, `--no-animations` or
+`--no-tweaks` (the header of install.sh lists them).
 
 ## Tests
 

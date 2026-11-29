@@ -53,6 +53,17 @@ class DesktopPage(FormHelpers):
         row.addWidget(browse)
         row.addWidget(self.wp_make)
         f.addRow("Image", row)
+        row = QHBoxLayout()
+        self.text_opposite = QLineEdit(placeholderText="the same image")
+        self.text_opposite.setToolTip("With light and dark versions (Look, below): the picture shown while the "
+                                      "opposite version is on")
+        self.text_opposite.textChanged.connect(self.changed)
+        browse = QPushButton(QIcon.fromTheme("document-open"), "")
+        browse.setToolTip("Choose image…")
+        browse.clicked.connect(lambda: self.pick_wallpaper(self.text_opposite))
+        row.addWidget(self.text_opposite)
+        row.addWidget(browse)
+        f.addRow("Light/dark other", row)
 
     def _desktop_plasma_style(self, v) -> None:
         """Desktop › Plasma style."""
@@ -127,6 +138,7 @@ class DesktopPage(FormHelpers):
                                    "the two at sunrise and sunset (Night Light's schedule). GTK apps, terminals "
                                    "and Konsole follow; apps use the fallback style instead of Kvantum.")
         self.light_dark.toggled.connect(self.changed)
+        self.light_dark.toggled.connect(lambda on: self.text_opposite.setEnabled(on))
         f.addRow(self.light_dark)
 
     def _desktop_other_apps(self, v) -> None:
@@ -147,6 +159,8 @@ class DesktopPage(FormHelpers):
             ("firefox", "Firefox / LibreWolf", "Toolbar, tabs, address bar and menus via each profile's "
                                                "userChrome.css; restart the browser to see it"),
             ("thunderbird", "Thunderbird", "Via each profile's userChrome.css; restart Thunderbird to see it"),
+            ("kate", "Kate / KWrite / KDevelop", "An editor color theme, chosen in each one's settings; restart "
+                                                 "them to see it"),
         ]:
             c = QCheckBox(label)
             c.setToolTip(tip)
@@ -301,11 +315,11 @@ class DesktopPage(FormHelpers):
         for w in (self.p_radius, self.p_opacity, self.plasma["outline"]):
             w.setEnabled(on)
 
-    def pick_wallpaper(self) -> None:
+    def pick_wallpaper(self, field: QLineEdit | None = None) -> None:
         f, _ = QFileDialog.getOpenFileName(self, "Choose wallpaper", str(Path.home()),
                                            "Images (*.png *.jpg *.jpeg *.webp *.svg)")
         if f:
-            self.text["wallpaper"].setText(f)
+            (field or self.text["wallpaper"]).setText(f)
 
     def make_wallpaper(self) -> None:
         """Ask what to show, then render a wallpaper in the palette with the image AI on a worker thread."""

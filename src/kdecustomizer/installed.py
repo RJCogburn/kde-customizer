@@ -86,6 +86,8 @@ class Installed:
             d / "icons" / f"{s}-Cursors",
             d / "aurorae" / "themes" / f"{s}-Decoration",
             d / "wallpapers" / s,
+            d / "sounds" / f"{s}-Sounds",
+            d / "org.kde.syntax-highlighting" / "themes" / f"{s}.theme",
             d / "kde-customizer" / "follow" / self.id,
             _state() / "kde-customizer" / f"login-{s}",
             _state() / "kde-customizer" / f"boot-{s}",

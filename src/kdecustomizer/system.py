@@ -39,6 +39,11 @@ def color_schemes() -> list[str]:
     return sorted({p.stem for d in _data_dirs() for p in (d / "color-schemes").glob("*.colors")})
 
 
+def sound_themes() -> list[str]:
+    """Installed freedesktop sound themes (folders with an index.theme under sounds/)."""
+    return [d.name for d in _dirs("sounds") if (d / "index.theme").is_file()]
+
+
 def widget_styles() -> list[str]:
     styles = ["Breeze", "Fusion"]
     if any((d / "Kvantum").is_dir() for d in _data_dirs()):
@@ -95,4 +100,5 @@ def summary() -> dict[str, list[str]]:
         "cursors": cursor_themes(),
         "plasma_style": plasma_styles(),
         "widget_style": widget_styles(),
+        "sounds": sound_themes(),
     }

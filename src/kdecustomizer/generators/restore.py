@@ -41,20 +41,22 @@ FILES = [
 LAYOUT_FILES = ["$CONF/plasma-org.kde.plasma.desktop-appletsrc", "$CONF/plasmashellrc"]
 KEEP = 10
 
+# "<wallpaper plugin>|<image, for the image plugin>"
 _WALLPAPER_JS = ('var d = desktops()[0]; d.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"]; '
-                 'print(d.wallpaperPlugin == "org.kde.image" ? d.readConfig("Image") : "")')
+                 'print(d.wallpaperPlugin + "|" + (d.wallpaperPlugin == "org.kde.image" ? d.readConfig("Image") : ""))')
 
 
 def keys(theme: Theme) -> list[tuple[str, tuple[str, ...], str]]:
     """Every key to record: the fixed ones + fonts + tweaks (all_tweaks), without duplicates."""
-    from ..build import all_tweaks
+    from ..build import all_tweaks, part_settings
     out = list(BASE_KEYS)
-    for f, groups in all_tweaks(theme).items():
-        for g, kv in groups.items():
-            for k in kv:
-                item = (f, tuple(g.split("/")), k)
-                if item not in out and item not in APPLIED_BY_TOOLS:
-                    out.append(item)
+    for tweaks in [all_tweaks(theme), *part_settings(theme).values()]:
+        for f, groups in tweaks.items():
+            for g, kv in groups.items():
+                for k in kv:
+                    item = (f, tuple(g.split("/")), k)
+                    if item not in out and item not in APPLIED_BY_TOOLS:
+                        out.append(item)
     return out
 
 
@@ -63,6 +65,14 @@ def _q(s: str) -> str:
     if s.startswith("$CONF/"):
         return '"$CONF"/' + shlex.quote(s[len("$CONF/"):])
     return shlex.quote(s)
+
+
+def _effect_lines(theme: Theme) -> list[str]:
+    """[animations]: after the keys are back, KWin loads/unloads each effect as the restored kwinrc says."""
+    if not theme.animations.generate:
+        return []
+    from . import kwineffect
+    return ["cat >> \"$R\" <<'KDEC_EOF'", "# window animations as before", *kwineffect.reload_lines(), "KDEC_EOF"]
 
 
 def script(theme: Theme) -> str:
@@ -160,11 +170,18 @@ def script(theme: Theme) -> str:
         "else",
         "  WP=\"$(qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "
         + q(_WALLPAPER_JS) + ' 2>/dev/null || true)"',
-        '  WP="${WP#file://}"',
-        '  [[ -n "$WP" && -e "$WP" ]] && '
-        'echo "plasma-apply-wallpaperimage $(printf %q "$WP") >/dev/null || true" >> "$R"',
+        '  WPP="${WP%%|*}"; WP="${WP#*|}"; WP="${WP#file://}"',
+        '  if [[ -n "$WP" && -e "$WP" ]]; then',
+        '    echo "plasma-apply-wallpaperimage $(printf %q "$WP") >/dev/null || true" >> "$R"',
+        '  elif [[ "$WPP" =~ ^[A-Za-z0-9._-]+$ && "$WPP" != org.kde.image ]]; then',
+        "    # another wallpaper plugin (an animated one, plain color…): switch back to it; its settings are kept",
+        '    JS="desktops().forEach(function (d) { d.wallpaperPlugin = \\"$WPP\\"; });"',
+        '    echo "qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript $(printf %q "$JS") '
+        '>/dev/null 2>&1 || true" >> "$R"',
+        "  fi",
         "fi",
         "",
+        *_effect_lines(theme),
         "cat >> \"$R\" <<'KDEC_EOF'",
         "# tell running apps the widget style changed, reload KWin",
         "dbus-send --session --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange int32:2 int32:0 "
