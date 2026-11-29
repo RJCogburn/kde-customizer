@@ -43,6 +43,9 @@ From about seven palette colors, one theme spec generates:
 - a **wallpaper** rendered in your palette by your local image AI (optional)
 - matching **GNOME / GTK 4 apps** (libadwaita colors in `~/.config/gtk-4.0`; optionally for Flatpak apps too)
 - **fonts**, title-bar buttons and any raw KDE setting (`[tweaks]`)
+- with several monitors, a **panel keeper** (a setting of your computer, not of a theme): when a sleeping monitor
+  disconnects and Plasma moves its panel to another screen, the panel goes back once the monitor returns
+  (`kdec panel-keeper on`, or Panels › Multiple monitors)
 - a standalone **`install.sh`**, so a built theme can be shared and installed without this tool, which also
   saves a **restore point** first: one command puts your previous desktop back
 

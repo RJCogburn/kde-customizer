@@ -138,6 +138,17 @@ lockscreen/config.xml`, `/usr/share/config.kcfg/kscreenlockersettings.kcfg`).
 (`busy_frames()`: outline-colored disc + accent drawing; progress = the base's `default` arrow recolored + a small
 spinner) and Xcursors rendered from them; aliases (watch, left_ptr_watch…) keep pointing at them.
 
+## Panel keeper (`kdec panel-keeper`, Panels › Multiple monitors)
+`panelkeeper.py`: a machine setting, never in a theme or install.sh. User unit `kdec-panel-keeper.service`
+(`WantedBy=plasma-workspace.target`; ExecStart = `$APPIMAGE panel-keeper run`, else `sys.executable -m
+kdecustomizer.cli panel-keeper run` — the AppImage entrypoint routes `panel-keeper` to the CLI). Every 10 s:
+monitors by EDID name (`/sys/class/drm/*/edid` + `kscreen-doctor -j` positions) ↔ Plasma screens (evaluateScript
+`screenGeometry`), panels' screens. `decide()` (pure, tested) gives each panel a home monitor; away while home is
+gone = displaced → moved back once home returns (SETTLE checks); moved while monitors stable (STABLE s) = the user's
+choice → new home. Moving = kquitapp6 plasmashell, appletsrc `[Containments][<id>] lastScreen`, start
+plasma-plasmashell.service (Plasma reads a panel's screen only at start). State: `$XDG_STATE_HOME/kde-customizer/
+panel-keeper.json`. Seen on the dev box: the Dell (card0) drops off its HDMI link in standby.
+
 ## Boot splash (`[boot_splash] generate = true`, opt-in)
 `generators/bootsplash.py` → `build/<Slug>/boot/kdec-<slug>/` = Plymouth `script` theme (`.plymouth`, `.script`, PNGs
 written with zlib — the script plugin loads PNG only) + `boot/apply.sh` (root: copies to
@@ -314,6 +325,7 @@ kdec doctor [--image-url URL]              # optional tools present? install com
 kdec icon-names [word] [--apps|--all --base B]   # icon names and what each is for
 kdec icons mytheme.toml --custom DIR       # your own icons (<icon-name>.svg|png) on top of the generated set
 kdec export mytheme.toml --store           # one file per part for store.kde.org + UPLOAD.md
+kdec panel-keeper on|off|status            # keep each panel on its own monitor (systemd user service)
 kdec wallpaper mytheme.toml "idea"         # wallpaper in the palette via the local image AI
 QT_QPA_PLATFORM=offscreen pytest -q        # test suite (pip install -e '.[gui,test]')
 kdec ai "warm autumn, dock panel" [--from mytheme.toml] [--provider claude-code(default)|claude|openai|gemini|openrouter|ollama|lmstudio --model M]
