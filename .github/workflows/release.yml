@@ -253,6 +253,10 @@ jobs:
     needs: [install-test, aur, login-test, test, boot-test]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: CHANGELOG.md
+          sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@v8
         with:
           name: dist
@@ -268,7 +272,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="${GITHUB_REF_NAME}"
+          # this version's section of CHANGELOG.md ("## 0.1.27 — date" up to the next "## ")
+          awk -v v="${tag#v}" '/^## /{p = ($2 == v); next} p' CHANGELOG.md > notes.md
+          printf '\nDownloads for every Linux distribution — see the README for which one to pick.\n' >> notes.md
           gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
             || gh release create "$tag" -R "$GITHUB_REPOSITORY" --title "KDE Customizer ${tag#v}" \
-                 --notes "Downloads for every Linux distribution — see the README for which one to pick."
+                 --notes-file notes.md
           gh release upload "$tag" -R "$GITHUB_REPOSITORY" --clobber dist/*
