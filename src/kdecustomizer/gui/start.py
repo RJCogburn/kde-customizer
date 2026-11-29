@@ -4,8 +4,8 @@ from __future__ import annotations
 import html
 from pathlib import Path
 
-from PySide6.QtCore import QDateTime, QSettings, QSize, Qt, QTimer, QUrl, Signal
-from PySide6.QtGui import QDesktopServices, QFont, QIcon, QPixmap
+from PySide6.QtCore import QDateTime, QSettings, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QFont, QIcon, QPixmap
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QListView, QListWidget, QListWidgetItem, QMenu, QPushButton, QScrollArea,
     QVBoxLayout, QWidget,
@@ -97,6 +97,8 @@ class StartPage(QWidget):
     setup_check = Signal()
     install_shared = Signal()        # a theme someone exported (.tar.gz)
     choose_ai = Signal()             # first run: pick the AI for Design with AI
+    about = Signal()
+    update = Signal()                # update to the new version
 
     def __init__(self):
         super().__init__()
@@ -115,7 +117,15 @@ class StartPage(QWidget):
         f.setPointSizeF(f.pointSizeF() * 1.8)
         f.setBold(True)
         title.setFont(f)
-        v.addWidget(title)
+        th = QHBoxLayout()
+        th.addWidget(title)
+        self.version = QLabel(f'<a href="about" style="color: palette(placeholder-text); text-decoration: none;">'
+                              f"version {html.escape(__version__)}</a>")
+        self.version.setToolTip("About this version")
+        self.version.linkActivated.connect(lambda _: self.about.emit())
+        th.addWidget(self.version, 0, Qt.AlignBottom)
+        th.addStretch()
+        v.addLayout(th)
         sub = QLabel("Make a complete Plasma theme (colors, panels, icons, cursors, title bars, login screen and "
                      "more) from one set of colors. Start from one of these, or from scratch.")
         sub.setWordWrap(True)
@@ -157,8 +167,9 @@ class StartPage(QWidget):
         self.update_text.setWordWrap(True)
         uh.addWidget(self.update_text, 1)
         self.update_url = ""
-        b = QPushButton(QIcon.fromTheme("download"), "Download")
-        b.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(self.update_url)))
+        b = QPushButton(QIcon.fromTheme("update-none", QIcon.fromTheme("download")), "Update now")
+        b.setToolTip("Download the new version, check it and replace this copy")
+        b.clicked.connect(self.update.emit)
         uh.addWidget(b)
         b = QPushButton("Not now")
         b.clicked.connect(self.update_bar.hide)
@@ -245,7 +256,7 @@ class StartPage(QWidget):
     def show_update(self, version: str, url: str) -> None:
         self.update_url = url
         self.update_text.setText(f"<b>KDE Customizer {html.escape(version)} is out</b> (you have "
-                                 f"{html.escape(__version__)}). Download it and replace this one; your themes and "
+                                 f"{html.escape(__version__)}). Update now replaces this copy; your themes and "
                                  "settings stay.")
         self.update_bar.show()
 
