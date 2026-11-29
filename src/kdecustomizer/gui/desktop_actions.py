@@ -7,7 +7,7 @@ import copy
 from pathlib import Path
 
 from PySide6.QtCore import QProcess, QTimer, QUrl
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtGui import QDesktopServices, QIcon
 from PySide6.QtWidgets import QDialog, QFileDialog, QMessageBox
 
 from .. import build as builder
@@ -155,19 +155,33 @@ class DesktopActions:
         from .setup_dialog import SetupDialog
         SetupDialog(self, [self.icons_tab.url.text().strip()]).exec()
 
+    def update_app(self) -> None:
+        """Check for a new version now; Update now downloads and replaces this copy, then offers a restart."""
+        from .update_dialog import UpdateDialog
+        dlg = UpdateDialog(self)
+        dlg.restart.connect(self._restart_into)
+        dlg.exec()
+
+    def _restart_into(self, command: str) -> None:
+        """Close (asking about unsaved changes), then start the new version."""
+        from PySide6.QtCore import QProcess
+        if self.close():
+            QProcess.startDetached(command, [])
+
     def _check_updates(self) -> None:
-        """AppImage / tarball only, at most once a day: look for a newer release on a worker thread."""
+        """At most once a day (not for source checkouts): look for a newer release on a worker thread."""
         import time
         from PySide6.QtCore import QSettings, QThread
         from .. import updates
         from .icons_tab import _Worker
         st = QSettings("kdecustomizer", "kdec-gui")
-        if (not updates.self_managed() or not st.value("updates/check", True, bool)
+        if (not st.value("updates/check", True, bool)
                 or time.time() - float(st.value("updates/last", 0) or 0) < 86400):
             return
         st.setValue("updates/last", time.time())
         self._upd_thread = QThread(self)
-        self._upd_worker = _Worker(lambda _log: list(updates.check() or []))
+        self._upd_worker = _Worker(lambda _log: [] if updates.kind() in ("source", "pip") else
+                                   list(updates.check() or []))
         self._upd_worker.moveToThread(self._upd_thread)
         self._upd_thread.started.connect(self._upd_worker.run)
         self._upd_worker.done.connect(self._update_found)      # bound method: runs on the GUI thread
@@ -175,7 +189,12 @@ class DesktopActions:
         self._upd_thread.start()
 
     def _update_found(self, found) -> None:
-        self._upd_thread.quit()
-        self._upd_thread.wait()
+        if getattr(self, "_upd_thread", None):
+            self._upd_thread.quit()
+            self._upd_thread.wait()
         if isinstance(found, list) and found:
             self.start.show_update(*found)
+            self.about_act.setText(f"Update to {found[0]}")
+            self.about_act.setIcon(QIcon.fromTheme("update-none", QIcon.fromTheme("download")))
+            self.about_act.triggered.disconnect()
+            self.about_act.triggered.connect(self.update_app)

@@ -223,9 +223,15 @@ in Python and written into install.sh as a literal) says when no password is nee
 (Apply window, `kdec apply` hints). `gui/history_dialog.py` = Undo Apply's arrow (any restore point).
 `gui/finder.py` = Find a setting (Ctrl+F): indexes labels/buttons/group titles of every section, label matches
 before tooltip matches, `reveal()` scrolls, focuses and outlines. Preview `vision` = `vision.py` (Machado matrices,
-Pillow `convert(matrix)`; the menu is hidden without Pillow). `updates.py`: AppImage (`$APPIMAGE`) or the tarball
-(`update-check` marker next to `python/`, made by build-packages.sh, copied by packaging/install.sh) check GitHub's
-latest release once a day (QSettings `updates/*`); start-page banner. `store.py` = `kdec export --store` / Export ›
+Pillow `convert(matrix)`; the menu is hidden without Pillow). `updates.py`: `release()` (GitHub latest: version, page,
+asset URLs), `kind()` = appimage ($APPIMAGE) | tarball (`update-check` marker next to `python/`, made by
+build-packages.sh, copied by packaging/install.sh) | deb/rpm/arch (package manager owns `__file__`) | source | pip;
+`update()` downloads `asset_for(kind)`, checks SHA256SUMS, then: AppImage `os.replace` at $APPIMAGE (a name with the
+old version gets the new one; `_repoint` fixes .desktop files + the panel-keeper unit), tarball = its install.sh
+(pkexec --system for /opt), packages = pkexec apt-get/dnf/zypper/pacman; restarts the panel keeper. GUI: daily check
+(QSettings `updates/*`; not for source/pip) → start-page banner + toolbar version button "Update to X";
+`gui/update_dialog.py` (check → Update now → Restart now = `Main._restart_into`), `gui/about.py` (version info).
+`kdec update [--check]`, `kdec --version`. Tests: `tests/test_updates.py` (fake GitHub). `store.py` = `kdec export --store` / Export ›
 For the KDE Store (one archive per part + UPLOAD.md + preview.png in the GUI).
 Shared themes: `library.unpack_shared()` (refuses links/escapes, needs `<dir>/theme.toml`) into `themes_dir()`;
 the GUI opens the spec and rebuilds, never runs the archive's install.sh. Drops: `.toml` opens, `.tar.gz` installs.

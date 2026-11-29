@@ -70,3 +70,22 @@ def test_old_qsettings_move_to_ai_json(qapp):
     prov, key = ai_panel.current_provider()
     assert (prov.name, prov.model, key) == ("Google Gemini API", "gemini-2.5-pro", "k")
     assert not q.value("ai/provider", "") and ai.load_settings()["provider"] == "gemini"
+
+
+def test_version_is_easy_to_find(qapp, capsys):
+    from kdecustomizer import __version__, cli
+    from kdecustomizer.gui import about
+    from kdecustomizer.gui.app import Main
+    w = Main(None)
+    try:
+        assert __version__ in w.windowTitle()
+        assert __version__ in w.start.version.text()
+        assert w.about_act.text() == f"v{__version__}"
+        assert about.version_info().startswith(f"KDE Customizer {__version__} (")
+        d = about.AboutDialog(w)
+        d.close()
+    finally:
+        w.close()
+    with pytest.raises(SystemExit):
+        cli.main(["--version"])
+    assert capsys.readouterr().out.strip() == f"kde-customizer {__version__}"
