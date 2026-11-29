@@ -73,8 +73,40 @@ def test_plasma_login_conf(out, tmp_path):
     assert "(plasmalogin)" in msg
 
 
-def test_sddm_conf(out, tmp_path):
-    root, _, msg = run(out, tmp_path, "sddm")
+@pytest.fixture
+def breeze_out(midnight, tmp_path, cursor_base):
+    wall = tmp_path / "wall.png"
+    wall.write_bytes(b"\x89PNG")
+    t = replace(midnight, wallpaper=str(wall))
+    t.cursorset = replace(t.cursorset, generate=True)
+    t.login_screen = replace(t.login_screen, generate=True, sddm_theme="breeze")
+    t.fonts = replace(t.fonts, general="Inter,10")
+    return build.build(t, tmp_path / "b-breeze")
+
+
+def test_sddm_generated_theme_installed_and_current(out, tmp_path):
+    root, _, msg = run(out, tmp_path, "sddm", breeze=False)
+    kde = ini(root / "etc/sddm.conf.d/kde_settings.conf")[("Theme",)]
+    assert kde["Current"] == "kdec-midnight" and kde["CursorTheme"] == "Midnight-Cursors"
+    assert kde["Font"].startswith("Inter,10,")
+    d = root / "usr/share/sddm/themes/kdec-midnight"
+    assert sorted(p.name for p in d.iterdir()) == ["Main.qml", "background.png", "metadata.desktop", "theme.conf"]
+    assert (d / "Main.qml").stat().st_mode & 0o004          # the sddm user can read it
+    assert not (root / "usr/share/sddm/themes/breeze/theme.conf.user").exists()
+    assert "(sddm)" in msg
+
+
+def test_sddm_reinstall_replaces_old_files(out, tmp_path):
+    root = tmp_path / "root-sddm"
+    stale = root / "usr/share/sddm/themes/kdec-midnight/old.qml"
+    stale.parent.mkdir(parents=True)
+    stale.write_text("x")
+    run(out, tmp_path, "sddm", breeze=False)
+    assert not stale.exists()
+
+
+def test_sddm_conf(breeze_out, tmp_path):
+    root, _, msg = run(breeze_out, tmp_path, "sddm")
     kde = ini(root / "etc/sddm.conf.d/kde_settings.conf")[("Theme",)]
     assert kde["Current"] == "breeze" and kde["CursorTheme"] == "Midnight-Cursors"
     assert kde["Font"].startswith("Inter,10,")
@@ -85,8 +117,8 @@ def test_sddm_conf(out, tmp_path):
     assert "(sddm)" in msg
 
 
-def test_sddm_without_breeze_still_sets_cursor(out, tmp_path):
-    root, _, msg = run(out, tmp_path, "sddm", breeze=False)
+def test_sddm_without_breeze_still_sets_cursor(breeze_out, tmp_path):
+    root, _, msg = run(breeze_out, tmp_path, "sddm", breeze=False)
     kde = ini(root / "etc/sddm.conf.d/kde_settings.conf")[("Theme",)]
     assert "Current" not in kde and kde["CursorTheme"] == "Midnight-Cursors"
     assert "not installed" in msg

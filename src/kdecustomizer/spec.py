@@ -154,8 +154,10 @@ class LoginScreen:
     generate: bool = False            # put the theme on the Plasma Login screen (asks for the admin password once)
     background: str = "wallpaper"     # wallpaper (the theme's) | color (palette background)
     clock: bool = True                # show the clock
+    sddm_theme: str = "generated"     # with SDDM: generated (our own greeter theme) | breeze (Breeze, recolored)
 
     BACKGROUNDS = ("wallpaper", "color")
+    SDDM_THEMES = ("generated", "breeze")
 
 
 @dataclass
@@ -328,6 +330,8 @@ def from_dict(data: dict[str, Any]) -> Theme:
         raise ValueError(f"[boot_splash] background must be one of {', '.join(BootSplash.BACKGROUNDS)}")
     if theme.login_screen.background not in LoginScreen.BACKGROUNDS:
         raise ValueError(f"[login_screen] background must be one of {', '.join(LoginScreen.BACKGROUNDS)}")
+    if theme.login_screen.sddm_theme not in LoginScreen.SDDM_THEMES:
+        raise ValueError(f"[login_screen] sddm_theme must be one of {', '.join(LoginScreen.SDDM_THEMES)}")
     if theme.iconset.app_icons not in IconSet.APP_ICONS:
         raise ValueError(f"[iconset] app_icons must be one of {', '.join(IconSet.APP_ICONS)}")
     if theme.cursorset.fill not in CursorSet.FILLS:
