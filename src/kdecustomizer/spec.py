@@ -111,8 +111,10 @@ class CursorSet:
     generate: bool = False            # build a cursor theme in the palette; overrides `cursors`
     base: str = "breeze_cursors"      # installed cursor theme with SVG cursors to recolor and inherit from
     fill: str = "background"          # cursor body color: background | foreground | accent (outline contrasts)
+    busy: str = "base"                # busy spinner (wait/progress): base (the base's, recolored) | ring | dots | pulse
 
     FILLS = ("background", "foreground", "accent")
+    BUSY = ("base", "ring", "dots", "pulse")
 
 
 @dataclass
@@ -126,12 +128,17 @@ class Apps:
     vscode: bool = True               # VS Code / VSCodium / Code-OSS extension; pick it in Color Theme
     firefox: bool = True              # Firefox / LibreWolf: userChrome.css import (restart the browser to see it)
     thunderbird: bool = True          # Thunderbird: userChrome.css import
+    kate: bool = True                 # Kate / KWrite / KDevelop: editor color theme (KSyntaxHighlighting)
+    neovim: bool = True               # Neovim: a colorscheme (pick it with :colorscheme <slug>)
+    helix: bool = True                # Helix: a theme, set in config.toml
+    jetbrains: bool = True            # JetBrains IDEs: an editor color scheme (pick it in Settings › Color Scheme)
 
 
 @dataclass
 class LightDark:
     auto: bool = False                # also build the opposite (light/dark) version from this palette and let Plasma
                                       # switch between the two by time of day (Night Light's sunrise/sunset schedule)
+    wallpaper: str = ""               # image shown while the opposite version is on ("" = the same wallpaper)
 
 
 @dataclass
@@ -141,6 +148,65 @@ class BootSplash:
     text: str = ""                    # big text in the middle; "" = the theme name
 
     BACKGROUNDS = ("gradient", "solid")
+
+
+@dataclass
+class Sounds:
+    """System sounds: a sound theme synthesized in the theme's mood, your own sounds, or an installed theme."""
+
+    generate: bool = False            # make a sound theme (login, notifications, warnings, devices, trash…)
+    style: str = "auto"               # auto (from the palette) | soft | crisp | retro | ambient
+    volume: float = 0.8               # loudness of the generated sounds, 0.1..1.0
+    custom_dir: str = ""              # folder of your own sounds, <event>.wav|ogg|oga (relative to the spec); they win
+    theme: str = ""                   # installed sound theme to use when generate is off ("" = leave as is)
+
+    STYLES = ("auto", "soft", "crisp", "retro", "ambient")
+
+
+@dataclass
+class Animations:
+    """Window animations (KWin). Off = KWin's effects are left as they are."""
+
+    generate: bool = False            # set the animations below
+    open_close: str = "pop"           # windows opening/closing: pop | slide | zoom | glitch (ours) | scale | glide |
+                                      # fade (KWin's own)
+    duration: int = 240               # ms, our open/close animation (times `length`)
+    minimize: str = "squash"          # squash | magiclamp | none
+    desktop_switch: str = "slide"     # slide | fade | none
+    wobbly: bool = False              # wobbly windows while dragging
+    length: float = 1.0               # every Plasma animation: 0 = none, 0.5 = twice as fast, 2 = twice as slow
+
+    OURS = ("pop", "slide", "zoom", "glitch")
+    KWIN = ("scale", "glide", "fade")
+    MINIMIZE = ("squash", "magiclamp", "none")
+    DESKTOP_SWITCH = ("slide", "fade", "none")
+
+
+@dataclass
+class LiveWallpaper:
+    """An animated wallpaper drawn in the palette (a Plasma wallpaper plugin; follows light/dark switching)."""
+
+    generate: bool = False            # replaces the image on the desktop (the image stays the fallback)
+    style: str = "aurora"             # aurora | particles | grid | waves
+    speed: float = 1.0                # 0.25..3: how fast it moves
+    pause: bool = True                # stand still while a window is maximized or fullscreen (saves power)
+
+    STYLES = ("aurora", "particles", "grid", "waves")
+
+
+@dataclass
+class LockScreen:
+    """The screen locker: background, clock, media controls, when it locks."""
+
+    generate: bool = False            # set the lock screen as below (off = leave it as it is)
+    background: str = "wallpaper"     # wallpaper (the theme's) | animated (the [live_wallpaper]) | color
+    clock: bool = True                # always show the clock
+    media_controls: bool = True       # show what's playing, with controls
+    timeout: int = 5                  # minutes idle before it locks; 0 = never by itself
+    grace: int = 5                    # seconds after locking that unlock without the password
+    on_resume: bool = True            # lock when waking from sleep
+
+    BACKGROUNDS = ("wallpaper", "animated", "color")
 
 
 @dataclass
@@ -206,8 +272,12 @@ class Theme:
     splash: str = "org.kde.Breeze"    # installed splash (ignored if splash_screen.generate)
     splash_screen: SplashScreen = field(default_factory=SplashScreen)
     login_screen: LoginScreen = field(default_factory=LoginScreen)
+    lock_screen: LockScreen = field(default_factory=LockScreen)
     gtk: Gtk = field(default_factory=Gtk)
     boot_splash: BootSplash = field(default_factory=BootSplash)
+    sounds: Sounds = field(default_factory=Sounds)
+    animations: Animations = field(default_factory=Animations)
+    live_wallpaper: LiveWallpaper = field(default_factory=LiveWallpaper)
     apps: Apps = field(default_factory=Apps)
     light_dark: LightDark = field(default_factory=LightDark)
     wallpaper: str = ""               # path to image; copied into the package
@@ -248,6 +318,11 @@ class Theme:
     def splash_name(self) -> str:
         """The splash actually used: our Look-and-Feel package's own, or the named installed one."""
         return self.id if self.splash_screen.generate else self.splash
+
+    @property
+    def sounds_name(self) -> str:
+        """The sound theme actually used: our generated one, the named installed one, or "" (leave as is)."""
+        return f"{self.slug}-Sounds" if self.sounds.generate else self.sounds.theme
 
     @property
     def kvantum_name(self) -> str:
@@ -309,10 +384,14 @@ def from_dict(data: dict[str, Any]) -> Theme:
         "widgets": lambda d: _build(Widgets, d),
         "splash_screen": lambda d: _build(SplashScreen, d),
         "login_screen": lambda d: _build(LoginScreen, d),
+        "lock_screen": lambda d: _build(LockScreen, d),
         "gtk": lambda d: _build(Gtk, d),
         "boot_splash": lambda d: _build(BootSplash, d),
         "apps": lambda d: _build(Apps, d),
         "light_dark": lambda d: _build(LightDark, d),
+        "sounds": lambda d: _build(Sounds, d),
+        "animations": lambda d: _build(Animations, d),
+        "live_wallpaper": lambda d: _build(LiveWallpaper, d),
         "panels": lambda lst: [_build(Panel, p) for p in lst],
     }
     for key, fn in sub.items():
@@ -334,8 +413,38 @@ def from_dict(data: dict[str, Any]) -> Theme:
         raise ValueError(f"[login_screen] sddm_theme must be one of {', '.join(LoginScreen.SDDM_THEMES)}")
     if theme.iconset.app_icons not in IconSet.APP_ICONS:
         raise ValueError(f"[iconset] app_icons must be one of {', '.join(IconSet.APP_ICONS)}")
+    if theme.cursorset.busy not in CursorSet.BUSY:
+        raise ValueError(f"[cursorset] busy must be one of {', '.join(CursorSet.BUSY)}")
+    ls = theme.lock_screen
+    if ls.background not in LockScreen.BACKGROUNDS:
+        raise ValueError(f"[lock_screen] background must be one of {', '.join(LockScreen.BACKGROUNDS)}")
+    if not 0 <= ls.timeout <= 600:
+        raise ValueError(f"[lock_screen] timeout must be 0..600 minutes, got {ls.timeout}")
+    if not 0 <= ls.grace <= 300:
+        raise ValueError(f"[lock_screen] grace must be 0..300 seconds, got {ls.grace}")
     if theme.cursorset.fill not in CursorSet.FILLS:
         raise ValueError(f"[cursorset] fill must be one of {', '.join(CursorSet.FILLS)}")
+    so = theme.sounds
+    if so.style not in Sounds.STYLES:
+        raise ValueError(f"[sounds] style must be one of {', '.join(Sounds.STYLES)}")
+    if not 0.1 <= so.volume <= 1.0:
+        raise ValueError(f"[sounds] volume must be 0.1..1.0, got {so.volume}")
+    an = theme.animations
+    if an.open_close not in an.OURS + an.KWIN:
+        raise ValueError(f"[animations] open_close must be one of {', '.join(an.OURS + an.KWIN)}")
+    if an.minimize not in an.MINIMIZE:
+        raise ValueError(f"[animations] minimize must be one of {', '.join(an.MINIMIZE)}")
+    if an.desktop_switch not in an.DESKTOP_SWITCH:
+        raise ValueError(f"[animations] desktop_switch must be one of {', '.join(an.DESKTOP_SWITCH)}")
+    if not 50 <= an.duration <= 1500:
+        raise ValueError(f"[animations] duration must be 50..1500 ms, got {an.duration}")
+    if not 0 <= an.length <= 4:
+        raise ValueError(f"[animations] length must be 0..4, got {an.length}")
+    lw = theme.live_wallpaper
+    if lw.style not in LiveWallpaper.STYLES:
+        raise ValueError(f"[live_wallpaper] style must be one of {', '.join(LiveWallpaper.STYLES)}")
+    if not 0.25 <= lw.speed <= 3:
+        raise ValueError(f"[live_wallpaper] speed must be 0.25..3, got {lw.speed}")
     if not 0 <= theme.widgets.radius <= 12:
         raise ValueError(f"[widgets] radius must be 0..12, got {theme.widgets.radius}")
     d = theme.decoration
@@ -362,14 +471,25 @@ def load(path: str | Path) -> Theme:
         if not wp.is_absolute():
             wp = path.parent / wp
         theme.wallpaper = str(wp.resolve())
-    for attr in ("signature_dir", "custom_dir"):
-        if val := getattr(theme.iconset, attr):
+    for obj, attr in _PATHS[1:]:
+        obj = getattr(theme, obj)
+        if val := getattr(obj, attr):
             sd = Path(val).expanduser()
-            setattr(theme.iconset, attr, str((sd if sd.is_absolute() else path.parent / sd).resolve()))
+            setattr(obj, attr, str((sd if sd.is_absolute() else path.parent / sd).resolve()))
     for c in asdict(theme.palette).values():
         if c:
             color.parse(c)  # validate early
     return fix_id(theme)
+
+
+# File/folder settings stored relative to the spec's folder: (table or "" for the top level, key).
+_PATHS = [("", "wallpaper"), ("iconset", "signature_dir"), ("iconset", "custom_dir"), ("light_dark", "wallpaper"),
+          ("sounds", "custom_dir")]
+
+
+def path_fields(theme: "Theme") -> list[tuple[object, str]]:
+    """(object, attribute) of every setting that names a file or folder."""
+    return [(getattr(theme, t) if t else theme, a) for t, a in _PATHS]
 
 
 # --- minimal TOML writer (stdlib has no tomllib.dump) -------------------------
@@ -402,7 +522,8 @@ def dumps(theme: Theme) -> str:
         else:
             out.append(f"{_key(k)} = {_val(v)}")
     for name in ("palette", "plasma", "iconset", "cursorset", "widgets", "decoration", "splash_screen", "login_screen",
-                 "boot_splash", "gtk", "apps", "light_dark", "fonts"):
+                 "lock_screen", "boot_splash", "sounds", "animations", "live_wallpaper", "gtk", "apps", "light_dark",
+                 "fonts"):
         out.append(f"\n[{name}]")
         out += [f"{_key(k)} = {_val(v)}" for k, v in tables[name].items()]
     for p in d["panels"]:
@@ -421,7 +542,7 @@ def save(theme: Theme, path: str | Path) -> None:
     fix_id(theme)
     folder = Path(path).resolve().parent
     out = copy.deepcopy(theme)
-    for obj, attr in ((out, "wallpaper"), (out.iconset, "signature_dir"), (out.iconset, "custom_dir")):
+    for obj, attr in path_fields(out):
         val = getattr(obj, attr)
         if val and Path(val).is_absolute():
             try:

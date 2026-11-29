@@ -261,6 +261,13 @@ def take(name: str = "My Desktop") -> Theme:
         t.decoration.generate = True
         t.decoration.library, t.decoration.theme = spec.Decoration.library, spec.Decoration.theme
 
+    sounds = _get(g, ("Sounds",), "Theme")
+    sd = _find("sounds", sounds) if sounds else None
+    if sd and _marked(sd / "index.theme"):
+        t.sounds.generate = True
+    else:
+        t.sounds.theme = sounds
+
     f = t.fonts
     f.general = _font(_get(g, ("General",), "font"))
     f.fixed = _font(_get(g, ("General",), "fixed"))
@@ -282,7 +289,7 @@ def summary(t: Theme) -> str:
     gen = [n for n, on in [("Plasma style", t.plasma.generate), ("icons", t.iconset.generate),
                            ("cursors", t.cursorset.generate), ("app style", t.widgets.generate),
                            ("window decoration", t.decoration.generate),
-                           ("splash", t.splash_screen.generate)] if on]
+                           ("splash", t.splash_screen.generate), ("sounds", t.sounds.generate)] if on]
     lines = [f"palette: background {t.palette.background}, accent {t.palette.accent}",
              f"{len(t.panels)} panel(s), wallpaper: {t.wallpaper or 'none'}"]
     if gen:

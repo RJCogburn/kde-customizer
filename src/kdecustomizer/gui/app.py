@@ -23,6 +23,7 @@ from .icons_tab import IconsTab
 from .pages.colors import ColorsPage
 from .pages.desktop import DesktopPage
 from .pages.fonts import FontsPage
+from .pages.motion import MotionPage
 from .pages.panels import PanelsPage
 from .pages.theme import ThemePage
 from .pages.tweaks import TweaksPage
@@ -31,7 +32,7 @@ from .sections import Sections
 from .start import StartPage
 
 
-class Main(ThemePage, ColorsPage, DesktopPage, PanelsPage, FontsPage, TweaksPage, Editing, FileActions,
+class Main(ThemePage, ColorsPage, DesktopPage, PanelsPage, FontsPage, MotionPage, TweaksPage, Editing, FileActions,
            DesktopActions, QMainWindow):
     """The editor window: start page or editor (sections + AI panel on the left, preview on the right), toolbar
     and output dock. The work is in the mixins: pages/* build the sections, editing.py keeps form, preview and
@@ -58,6 +59,7 @@ class Main(ThemePage, ColorsPage, DesktopPage, PanelsPage, FontsPage, TweaksPage
         self.tabs.addTab(scroll(self.icons_tab), "Icons", "preferences-desktop-icons")
         self.tabs.addTab(self._panels_tab(), "Panels", "preferences-desktop-plasma")
         self.tabs.addTab(self._fonts_tab(), "Fonts", "preferences-desktop-font")
+        self.tabs.addTab(self._motion_tab(), "Effects", "preferences-desktop-sound")
         self.tabs.addTab(self._tweaks_tab(), "Tweaks", "configure")
 
         self.ai = AIPanel(lambda: self.from_form())

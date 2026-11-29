@@ -21,8 +21,8 @@ def parts(theme: spec.Theme) -> list[tuple[str, str, str]]:
     out = []
     if theme.panels:
         out.append(("layout", "Replace my panels with the theme's", "your current panels and widgets go away"))
-    if theme.wallpaper:
-        out.append(("wallpaper", "Wallpaper", ""))
+    if theme.wallpaper or theme.live_wallpaper.generate:
+        out.append(("wallpaper", "Wallpaper", "animated, in the palette" if theme.live_wallpaper.generate else ""))
     if theme.gtk.generate:
         out.append(("gtk", "GNOME / GTK app colors", "~/.config/gtk-4.0"))
     terms = [n for n, on in [("kitty", a.kitty), ("Ghostty", a.ghostty), ("WezTerm", a.wezterm),
@@ -34,6 +34,16 @@ def parts(theme: spec.Theme) -> list[tuple[str, str, str]]:
         out.append(("browsers", " and ".join(moz) + " colors", "restart them to see it"))
     if a.vscode:
         out.append(("vscode", "VS Code color theme", "pick it in Color Theme afterwards"))
+    eds = [n for n, on in [("Kate", a.kate), ("Neovim", a.neovim), ("Helix", a.helix), ("JetBrains", a.jetbrains)]
+           if on]
+    if eds:
+        out.append(("editors", "Editor colors", ", ".join(eds) + " (where installed)"))
+    if theme.lock_screen.generate:
+        out.append(("lock", "Lock screen", "background, clock, when it locks"))
+    if theme.sounds_name:
+        out.append(("sounds", "System sounds", "made for this theme" if theme.sounds.generate else theme.sounds_name))
+    if theme.animations.generate:
+        out.append(("animations", "Window animations", f"{theme.animations.open_close} when windows open and close"))
     n = sum(len(kv) for groups in theme.tweaks.values() for kv in groups.values())
     if n:
         out.append(("tweaks", f"Tweaks ({n} setting{'s' if n != 1 else ''})", "effects and window behavior"))

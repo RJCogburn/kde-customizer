@@ -9,10 +9,10 @@ import tarfile
 from dataclasses import replace
 from pathlib import Path
 
-from . import cursorset, iconset
+from . import cursorset, iconset, soundset
 from .generators import (
-    apps, aurorae, bootsplash, colors, gtk, konsole, kvantum, layout, lightdark, lookandfeel, loginscreen, mozilla,
-    plasmastyle, restore, sddmtheme, splash,
+    apps, aurorae, bootsplash, colors, gtk, konsole, kvantum, kwineffect, layout, lightdark, livewallpaper, lookandfeel,
+    loginscreen, mozilla, plasmastyle, restore, sddmtheme, splash,
 )
 from .spec import Theme, save
 
@@ -62,9 +62,52 @@ def all_tweaks(theme: Theme) -> dict[str, dict[str, dict[str, object]]]:
     return t
 
 
+def part_settings(theme: Theme) -> dict[str, dict[str, dict[str, dict[str, object]]]]:
+    """Config keys written by parts that Apply can leave alone (--no-sounds…): part -> {file: {group: {key: v}}}.
+    Kate's are written only for the editors that are installed (install.sh checks)."""
+    out: dict[str, dict] = {}
+    if theme.sounds_name:
+        out["sounds"] = {"kdeglobals": {"Sounds": {"Theme": theme.sounds_name}}}
+    if theme.animations.generate:
+        out["animations"] = kwineffect.settings(theme)
+    if theme.lock_screen.generate:
+        out["lock"] = {"kscreenlockerrc": lock_settings(theme)}
+    if theme.apps.kate:
+        out["editors"] = {rc: {apps.KATE_GROUP: {"Color Theme": theme.name, "Auto Color Theme Selection": False}}
+                          for rc in apps.KATE_RCS}
+    return out
+
+
+def lock_settings(theme: Theme) -> dict[str, dict[str, object]]:
+    """kscreenlockerrc for [lock_screen]: when it locks, its background (the wallpaper package, our animated
+    wallpaper or the palette color; falls back when the theme has no such wallpaper), clock and media controls."""
+    ls = theme.lock_screen
+    daemon: dict[str, object] = {"Autolock": ls.timeout > 0, "LockGrace": ls.grace, "LockOnResume": ls.on_resume}
+    if ls.timeout:
+        daemon["Timeout"] = ls.timeout
+    bg = ls.background
+    if bg == "animated" and not theme.live_wallpaper.generate:
+        bg = "wallpaper"
+    if bg == "wallpaper" and not theme.wallpaper:
+        bg = "color"
+    plugin = {"wallpaper": "org.kde.image", "animated": livewallpaper.ID, "color": "org.kde.color"}[bg]
+    g: dict[str, dict[str, object]] = {"Daemon": daemon, "Greeter": {"WallpaperPlugin": plugin}}
+    if bg == "wallpaper":
+        pkg = f"$DATA/wallpapers/{theme.slug}"
+        g["Greeter/Wallpaper/org.kde.image/General"] = {"Image": pkg, "PreviewImage": pkg}
+    elif bg == "color":
+        from .color import parse
+        g["Greeter/Wallpaper/org.kde.color/General"] = {"Color": ",".join(map(str, parse(theme.palette.background)))}
+    g["Greeter/LnF/General"] = {"alwaysShowClock": ls.clock, "showMediaControls": ls.media_controls}
+    return g
+
+
 def _kwrite(file: str, group: str, key: str, value: object) -> str:
     v = ("true" if value else "false") if isinstance(value, bool) else str(value)
     groups = " ".join(f"--group {shlex.quote(g)}" for g in group.split("/"))
+    if v.startswith("$DATA/"):          # a path inside the user's data folder, expanded when install.sh runs
+        return (f"kwriteconfig6 --notify --file {shlex.quote(file)} {groups} --key {shlex.quote(key)} "
+                f'"$DATA"/{shlex.quote(v[len("$DATA/"):])}')
     # --notify: running apps that watch their config (Plasma, screen locker, notifications) reload it now
     return f"kwriteconfig6 --notify --file {shlex.quote(file)} {groups} --key {shlex.quote(key)} {shlex.quote(v)}"
 
@@ -117,12 +160,32 @@ def build(theme: Theme, out_root: str | Path = "build") -> Path:
     if theme.cursorset.generate:
         cursorset.build(theme, out / "cursors")
 
+    if theme.sounds.generate:
+        soundset.build(theme, out / "sounds")
+    own_sounds = Path(theme.sounds.custom_dir) if theme.sounds.custom_dir else None
+    if own_sounds and own_sounds.is_dir():      # bundled, so the shared spec rebuilds the same
+        shutil.copytree(own_sounds, out / "custom-sounds", ignore=shutil.ignore_patterns(".*"))
+    opposite = _opposite_wallpaper(theme)
+    if opposite:
+        (out / "wallpapers").mkdir(exist_ok=True)
+        shutil.copy2(opposite, out / "wallpapers" / f"opposite-{opposite.name}")
+
+    for root, gen in ((out / "kwin-effect" / kwineffect.ID, kwineffect),
+                      (out / "plasma-wallpaper" / livewallpaper.ID, livewallpaper)):
+        for rel, text in gen.files(theme).items():
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_text(text)
+
     # Ship the editable spec too, with the wallpaper / signature icons pointing at the bundled copies.
     portable = replace(original, wallpaper=f"wallpapers/{Path(theme.wallpaper).name}" if theme.wallpaper else "")
     # folders that weren't bundled are dropped: the shared spec must not point into this machine
     portable.iconset = replace(original.iconset,
                                signature_dir="signature-icons" if (out / "signature-icons").is_dir() else "",
                                custom_dir="custom-icons" if (out / "custom-icons").is_dir() else "")
+    portable.sounds = replace(original.sounds,
+                              custom_dir="custom-sounds" if (out / "custom-sounds").is_dir() else "")
+    portable.light_dark = replace(original.light_dark,
+                                  wallpaper=f"wallpapers/opposite-{opposite.name}" if opposite else "")
     save(portable, out / "theme.toml")
     (out / "color-schemes" / f"{theme.slug}.colors").write_text(colors.generate(theme))
 
@@ -213,6 +276,18 @@ def _build_variant(theme: Theme, out: Path) -> None:
     (f / f"{lightdark.UNIT}.service").write_text(lightdark.service_unit("@DATA@/kde-customizer/follow/follow.sh"))
 
 
+def _opposite_wallpaper(theme: Theme) -> Path | None:
+    """[light_dark] wallpaper: the image for the opposite version (only with light/dark switching and an own
+    wallpaper; both go into one wallpaper package, Plasma picks by the color scheme)."""
+    ld = theme.light_dark
+    if not (ld.auto and ld.wallpaper and theme.wallpaper):
+        return None
+    p = Path(ld.wallpaper).expanduser()
+    if not p.is_file():
+        raise FileNotFoundError(f"[light_dark] wallpaper not found: {p}")
+    return p
+
+
 def export(theme: Theme, dest: str | Path | None = None, build_root: str | Path = "build") -> Path:
     """Build, then pack into <Slug>.tar.gz. Recipient: extract, run ./install.sh."""
     out = build(theme, build_root)
@@ -230,6 +305,10 @@ SKIP_PARTS = {
     "terminals": ("TERMINALS", "--no-terminals", "kitty, Ghostty, WezTerm and Alacritty colors"),
     "browsers": ("BROWSERS", "--no-browsers", "Firefox and Thunderbird colors"),
     "vscode": ("VSCODE", "--no-vscode", "the VS Code color theme"),
+    "editors": ("EDITORS", "--no-editors", "Kate, Neovim, Helix and JetBrains editor colors"),
+    "sounds": ("SOUNDS", "--no-sounds", "the system sounds"),
+    "lock": ("LOCKSCREEN", "--no-lock", "the lock screen settings"),
+    "animations": ("ANIMATIONS", "--no-animations", "window animations"),
     "tweaks": ("TWEAKS", "--no-tweaks", "the theme's tweaks (effects, window behavior…)"),
     "login": ("LOGIN", "--no-login", "the login screen (it needs the admin password)"),
     "boot": ("BOOT", "--no-boot", "the boot splash (admin password + initramfs rebuild)"),
@@ -258,11 +337,15 @@ def _write_install_script(theme: Theme, out: Path, fingerprint: str = "") -> Non
     s += _skippable("terminals", "terminals", _terminal_lines(theme))
     s += _skippable("browsers", "Firefox / Thunderbird", _mozilla_lines(theme))
     s += _skippable("vscode", "VS Code", _vscode_lines(theme))
-    if theme.wallpaper:
+    s += _skippable("editors", "editors", _editor_lines(theme))
+    if theme.wallpaper or theme.live_wallpaper.generate:
         s += _skippable("wallpaper", "wallpaper", _wallpaper_lines(theme))
     s += _variant_lines(theme)
     s += _apply_lines(theme)
     s += _settings_lines(theme)
+    s += _skippable("sounds", "system sounds", _sound_lines(theme))
+    s += _skippable("lock", "lock screen", _lock_lines(theme))
+    s += _skippable("animations", "window animations", _animation_lines(theme))
     s += _follow_lines(theme)
     if theme.login_screen.generate or theme.boot_splash.generate:
         s += _system_lines(theme, out)
@@ -357,11 +440,23 @@ def _wallpaper_lines(theme: Theme) -> list[str]:
                                    "Description": f"Wallpaper of the {theme.name} theme"},
                        "KPackageStructure": "Wallpaper/Images"})
     pkg = f'"$DATA/wallpapers/{theme.slug}"'
-    return ['echo "==> wallpaper"',
-            f'rm -rf {pkg}', f'mkdir -p {pkg}/contents/images',
-            f'cp "$DIR/wallpapers/"{shlex.quote(src)} '
-            f'{pkg}/contents/images/{previews.wallpaper_file_name(theme.wallpaper)}',
-            f"printf '%s\\n' {shlex.quote(meta)} > {pkg}/metadata.json"]
+    s: list[str] = []
+    opposite = _opposite_wallpaper(theme)
+    if theme.wallpaper:
+        # with an image for the opposite version: Plasma shows images_dark/ while the color scheme is dark
+        own, other = ("images_dark", "images") if opposite and theme.dark else ("images", "images_dark")
+        s += ['echo "==> wallpaper"',
+              f'rm -rf {pkg}', f'mkdir -p {pkg}/contents/{own}',
+              f'cp "$DIR/wallpapers/"{shlex.quote(src)} '
+              f'{pkg}/contents/{own}/{previews.wallpaper_file_name(theme.wallpaper)}',
+              f"printf '%s\\n' {shlex.quote(meta)} > {pkg}/metadata.json"]
+        if opposite:
+            s += [f'mkdir -p {pkg}/contents/{other}',
+                  f'cp "$DIR/wallpapers/"{shlex.quote("opposite-" + opposite.name)} '
+                  f'{pkg}/contents/{other}/{previews.wallpaper_file_name(opposite)}']
+    if theme.live_wallpaper.generate:
+        s += _replace_dir("animated wallpaper", "plasma-wallpaper", "$DATA/plasma/wallpapers", livewallpaper.ID)
+    return s
 
 
 def _apply_lines(theme: Theme) -> list[str]:
@@ -415,10 +510,18 @@ def _apply_lines(theme: Theme) -> list[str]:
     if theme.plasma.generate:
         # LnF already sets plasmarc; this makes a running shell reload the style immediately.
         s.append(f"plasma-apply-desktoptheme {q(theme.plasma_style_name)} || true")
+    eval_js = "qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript"
+    s += ["if (( WALLPAPER )); then"]
     if theme.wallpaper:
         # the package (not its image file): Plasma then picks the image size nearest each screen
-        s += ["if (( WALLPAPER )); then", 'echo "==> wallpaper"',
-              f'plasma-apply-wallpaperimage "$DATA/wallpapers/{theme.slug}"', "fi"]
+        s += ['echo "==> wallpaper"', f'plasma-apply-wallpaperimage "$DATA/wallpapers/{theme.slug}"']
+    if theme.live_wallpaper.generate:
+        s += ['echo "==> animated wallpaper"',
+              f"{eval_js} {q(livewallpaper.apply_script())} >/dev/null 2>&1 || "
+              'echo "  plasmashell is not running: choose it in Configure Desktop and Wallpaper"']
+    else:       # a desktop still showing an earlier theme's animated wallpaper goes back to the image
+        s += [f"{eval_js} {q(livewallpaper.off_script())} >/dev/null 2>&1 || true"]
+    s += ["fi"]
     if theme.konsole:
         s.append(f"kwriteconfig6 --file konsolerc --group 'Desktop Entry' --key DefaultProfile "
                  f"{q(theme.slug + '.profile')}")
@@ -534,6 +637,10 @@ def _follow_lines(theme: Theme) -> list[str]:
                   f'cp {src}/apps/ghostty/{t.slug} "$CONF/ghostty/themes/"; fi']
         if t.konsole:
             s.append(f"echo {shlex.quote(t.slug + '.profile')} > {d}/konsole")
+        if t.apps.kate:
+            s += [f"if (( EDITORS )); then echo {shlex.quote(t.name)} > {d}/kate; "
+                  f'mkdir -p "$DATA/org.kde.syntax-highlighting/themes"; '
+                  f'cp {src}/apps/kate/{t.slug}.theme "$DATA/org.kde.syntax-highlighting/themes/"; fi']
         for app in ("firefox", "thunderbird"):
             if getattr(t.apps, app):
                 s.append(f"if (( BROWSERS )); then cp {src}/apps/{app}/{mozilla.FILE} {d}/{app}.css; fi")
@@ -606,7 +713,8 @@ def spec_hash(theme: Theme) -> str:
     t = copy.deepcopy(theme)
     fix_id(t)
     files: list[Path] = []
-    for obj, attr in ((t, "wallpaper"), (t.iconset, "signature_dir"), (t.iconset, "custom_dir")):
+    from .spec import path_fields
+    for obj, attr in path_fields(t):
         val = getattr(obj, attr)
         if val:
             p = Path(val).expanduser().resolve()
@@ -719,6 +827,111 @@ def _gtk_lines(theme: Theme) -> list[str]:
                   "command -v flatpak >/dev/null 2>&1 && "
                   "flatpak override --user --filesystem=xdg-config/gtk-4.0:ro || true"]
     return lines
+
+
+def _sound_lines(theme: Theme) -> list[str]:
+    """[sounds]: our sound theme copied to $DATA/sounds, and kdeglobals [Sounds] Theme set (or an installed one's)."""
+    s: list[str] = []
+    if theme.sounds.generate:
+        s += _replace_dir("system sounds", "sounds", "$DATA/sounds", theme.sounds_name)
+    elif theme.sounds_name:
+        s += ['echo "==> system sounds"']
+    for f, groups in part_settings(theme).get("sounds", {}).items():
+        s += [_kwrite(f, g, k, v) for g, kv in groups.items() for k, v in kv.items()]
+    return s
+
+
+def _lock_lines(theme: Theme) -> list[str]:
+    """[lock_screen]: kscreenlockerrc (the screen locker reads it the next time it locks)."""
+    if not theme.lock_screen.generate:
+        return []
+    return ['echo "==> lock screen"'] + [_kwrite("kscreenlockerrc", g, k, v)
+                                         for g, kv in lock_settings(theme).items() for k, v in kv.items()]
+
+
+def _animation_lines(theme: Theme) -> list[str]:
+    """[animations]: our KWin effect (or none), the effect choices and animation speed, then KWin loads/unloads
+    each effect now."""
+    if not theme.animations.generate:
+        return []
+    s = ['echo "==> window animations"']
+    if kwineffect.ours(theme):
+        s += ['mkdir -p "$DATA/kwin/effects"', f'rm -rf "$DATA/kwin/effects/{kwineffect.ID}"',
+              f'cp -r "$DIR/kwin-effect/{kwineffect.ID}" "$DATA/kwin/effects/"']
+    else:
+        s += [f'rm -rf "$DATA/kwin/effects/{kwineffect.ID}"']
+    for f, groups in part_settings(theme)["animations"].items():
+        s += [_kwrite(f, g, k, v) for g, kv in groups.items() for k, v in kv.items()]
+    return s + kwineffect.reload_lines()
+
+
+def _editor_lines(theme: Theme) -> list[str]:
+    """Kate/KWrite/KDevelop, Neovim, Helix, JetBrains IDEs: each only where installed."""
+    return _kate_lines(theme) + _neovim_lines(theme) + _helix_lines(theme) + _jetbrains_lines(theme)
+
+
+def _neovim_lines(theme: Theme) -> list[str]:
+    """Neovim: the colorscheme file only (init.lua/init.vim are the user's code)."""
+    if not theme.apps.neovim:
+        return []
+    name = theme.slug.lower()
+    return ['if command -v nvim >/dev/null 2>&1 || [[ -d "$CONF/nvim" ]]; then',
+            '  echo "==> Neovim"', '  mkdir -p "$CONF/nvim/colors"',
+            f'  cp "$DIR/apps/neovim/{name}.lua" "$CONF/nvim/colors/"',
+            f'  echo "  use it with :colorscheme {name} (or vim.cmd.colorscheme(\"{name}\") in init.lua)"',
+            "fi"]
+
+
+HELIX_CONFIG = '"$CONF/helix/config.toml"'
+HELIX_AWK = ("BEGIN { top = 1 } "
+             "top && /^[[:space:]]*\\[/ { if (!done) print t; done = 1; top = 0 } "
+             "top && /^[[:space:]]*theme[[:space:]]*=/ { if (!done) print t; done = 1; next } "
+             "{ print } END { if (!done) print t }")
+
+
+def _helix_lines(theme: Theme) -> list[str]:
+    """Helix: the theme file + `theme = "<slug>"` at the top level of config.toml (replaced, or added first)."""
+    if not theme.apps.helix:
+        return []
+    name, c = theme.slug.lower(), HELIX_CONFIG
+    return ['if command -v hx >/dev/null 2>&1 || command -v helix >/dev/null 2>&1 || [[ -d "$CONF/helix" ]]; then',
+            '  echo "==> Helix"', '  mkdir -p "$CONF/helix/themes"',
+            f'  cp "$DIR/apps/helix/{name}.toml" "$CONF/helix/themes/"',
+            f"  touch {c}",
+            "  # top-level keys come before the first [table]: replace an existing theme line there, else add one",
+            f"  awk -v t={shlex.quote(f'theme = {json.dumps(name)}')} {shlex.quote(HELIX_AWK)} {c} > {c}.tmp",
+            f'  cat {c}.tmp > {c}; rm -f {c}.tmp',
+            "fi"]
+
+
+def _jetbrains_lines(theme: Theme) -> list[str]:
+    """JetBrains IDEs (and Android Studio): the color scheme in each IDE's config folder; picked in Settings."""
+    if not theme.apps.jetbrains:
+        return []
+    return ['for J in "$CONF"/JetBrains/*/ "$CONF"/Google/AndroidStudio*/; do',
+            '  [[ -d "$J" ]] || continue',
+            '  echo "==> ${J%/}: color scheme (Settings › Editor › Color Scheme)"',
+            '  mkdir -p "$J/colors"',
+            f'  cp "$DIR/apps/jetbrains/{theme.slug}.icls" "$J/colors/"',
+            "done"]
+
+
+def _kate_lines(theme: Theme) -> list[str]:
+    """Kate / KWrite / KDevelop (where installed): the syntax-highlighting theme, chosen in each one's config."""
+    if not theme.apps.kate:
+        return []
+    s = ['if command -v kate >/dev/null 2>&1 || command -v kwrite >/dev/null 2>&1 || '
+         'command -v kdevelop >/dev/null 2>&1; then',
+         '  echo "==> Kate / KWrite (restart them to see it)"',
+         '  mkdir -p "$DATA/org.kde.syntax-highlighting/themes"',
+         f'  cp "$DIR/apps/kate/{theme.slug}.theme" "$DATA/org.kde.syntax-highlighting/themes/"']
+    for rc, groups in part_settings(theme)["editors"].items():
+        app = rc[:-2]
+        s += [f'  if command -v {app} >/dev/null 2>&1 || [[ -f "$CONF/{rc}" ]]; then']
+        s += ["    " + _kwrite(rc, g, k, v) for g, kv in groups.items() for k, v in kv.items()]
+        s += ["  fi"]
+    s += ["fi"]
+    return s
 
 
 ALACRITTY_IMPORT = '"~/.config/alacritty/kde-customizer.toml"'
