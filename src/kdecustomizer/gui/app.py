@@ -9,10 +9,11 @@ from PySide6.QtCore import QProcess, QTimer, Qt
 from PySide6.QtGui import QAction, QFont, QIcon, QKeySequence
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDockWidget, QFrame, QHBoxLayout, QLabel, QMainWindow, QMenu,
-    QPlainTextEdit, QSplitter, QStackedWidget, QToolBar, QToolButton, QVBoxLayout, QWidget,
+    QPlainTextEdit, QSizePolicy, QSplitter, QStackedWidget, QToolBar, QToolButton, QVBoxLayout, QWidget,
 )
 
-from .. import spec, system
+from .. import __version__, spec, system
+from .about import AboutDialog
 from .ai_panel import AIPanel
 from .compare import CompareView
 from .desktop_actions import DesktopActions
@@ -156,6 +157,8 @@ class Main(ThemePage, ColorsPage, DesktopPage, PanelsPage, FontsPage, MotionPage
         self.start.setup_check.connect(self.setup_check)
         self.start.install_shared.connect(lambda: self.install_shared(None))
         self.start.choose_ai.connect(self._choose_ai)
+        self.start.about.connect(self.about)
+        self.start.update.connect(self.update_app)
         self.setAcceptDrops(True)
         self.stack = QStackedWidget()
         self.stack.addWidget(self.start)
@@ -257,6 +260,11 @@ class Main(ThemePage, ColorsPage, DesktopPage, PanelsPage, FontsPage, MotionPage
         tb.widgetForAction(undo_apply).setPopupMode(QToolButton.MenuButtonPopup)
         act("Installed…", "preferences-desktop-theme-global", self.manage_themes, None,
             "See and remove the themes kde-customizer has installed")
+        spacer = QWidget()
+        spacer.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        tb.addWidget(spacer)
+        self.about_act = act(f"v{__version__}", "help-about", self.about, None,
+                             f"KDE Customizer {__version__}: about, what's new, version info for bug reports")
         self._editor_actions = [self.save_act, self.saveas_act, self.undo_act, self.redo_act, self.build_act,
                                 self.export_act, self.apply_act, self.with_layout]
 
@@ -303,10 +311,13 @@ class Main(ThemePage, ColorsPage, DesktopPage, PanelsPage, FontsPage, MotionPage
 
     def _update_title(self) -> None:
         if self.stack.currentIndex() == 0:
-            self.setWindowTitle("KDE Customizer")
+            self.setWindowTitle(f"KDE Customizer {__version__}")
             return
         name = self.path.name if self.path else "unsaved theme"
-        self.setWindowTitle(f"{'• ' if self.dirty else ''}{name} — KDE Customizer")
+        self.setWindowTitle(f"{'• ' if self.dirty else ''}{name} — KDE Customizer {__version__}")
+
+    def about(self) -> None:
+        AboutDialog(self).exec()
 
     def closeEvent(self, e) -> None:
         """Ask about unsaved changes; wait for a running icon-preview build."""
@@ -325,6 +336,7 @@ def main() -> int:
     """kdec-gui entry point."""
     app = QApplication(sys.argv)
     app.setApplicationName("KDE Customizer")
+    app.setApplicationVersion(__version__)
     app.setDesktopFileName("kde-customizer")  # matches kde-customizer.desktop
     ensure_icon_paths()
     app.setWindowIcon(QIcon.fromTheme("preferences-desktop-theme-global"))

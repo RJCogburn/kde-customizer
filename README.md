@@ -105,9 +105,16 @@ artwork becomes the wallpaper and the colors). **Install a shared theme…** (or
 dropping a `.tar.gz` someone exported on the window) unpacks it into your themes folder and opens it; Apply
 then rebuilds it here, so the archive's own script never runs. **Setup check** lists which optional parts
 work on your computer (Kvantum, Plymouth, a login manager, the image AI…) with the install command for your
-distribution. If the app closed without saving, the start page offers to **Recover** your changes. The
-AppImage and the `.tar.gz` tell you there when a new version is out (at most one check a day; **Don't check**
-turns it off; distribution packages are updated by your package manager instead).
+distribution. If the app closed without saving, the start page offers to **Recover** your changes.
+
+**Version and updates.** The version is in the window title, next to the name on the start page and on the
+toolbar's version button (**About**: what's new, and *Copy version info* for bug reports; `kdec --version` on the
+command line). When a new version is out (checked at most once a day; **Don't check** turns it off), the start page
+and that button say so. **Update now** (also *About › Check for updates*, or `kdec update`) downloads it, checks it
+against the release's checksums and replaces this copy, however you installed it: the AppImage is swapped in place
+(a versioned file name gets the new version, menu entries follow), the `.tar.gz` install runs the new
+`install.sh`, and the `.deb` / `.rpm` / Arch package is installed with your package manager (it asks for the
+admin password). Then **Restart now**. Your themes and settings stay.
 
 ![Start page: recent themes and the built-in starting points](docs/start-page.png)
 

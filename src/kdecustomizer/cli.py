@@ -241,6 +241,38 @@ def _ai_provider(a):
     return prov, api_key
 
 
+def cmd_update(a) -> int:
+    """kdec update [--check]: is there a newer version? Download it and replace this copy."""
+    from . import __version__, updates
+    k = updates.kind()
+    try:
+        rel = updates.release(timeout=10)
+    except Exception as e:  # noqa: BLE001
+        print(f"error: couldn't reach GitHub ({e})", file=sys.stderr)
+        return 1
+    if not updates.newer(rel["version"]):
+        print(f"kde-customizer {__version__} is the latest version")
+        return 0
+    print(f"kde-customizer {rel['version']} is available (you have {__version__}, {updates.KIND_NAMES[k]}): "
+          f"{rel['page']}")
+    if a.check:
+        return 0
+    if not updates.asset_for(k, rel["version"]):
+        print(updates.how(k))
+        return 0
+
+    def progress(done, total):
+        if total:
+            print(f"\r  {done / 1e6:.0f} of {total / 1e6:.0f} MB", end="", file=sys.stderr, flush=True)
+    try:
+        updates.update(rel, k, progress=progress, log=lambda s: print(f"\n… {s}", file=sys.stderr))
+    except updates.UpdateError as e:
+        print(f"\nerror: {e}", file=sys.stderr)
+        return 1
+    print(f"\nupdated to {rel['version']} — restart KDE Customizer to use it")
+    return 0
+
+
 def cmd_ai_setup(a) -> int:
     """kdec ai-setup: which AIs work here; --use KEY saves the choice (shared with the GUI)."""
     from . import ai
@@ -423,7 +455,9 @@ def cmd_icons(a) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     """Argument parsing for every subcommand; each one's work is in its cmd_* function."""
+    from . import __version__
     p = argparse.ArgumentParser(prog="kdec", description="Build and apply KDE Plasma themes")
+    p.add_argument("--version", action="version", version=f"kde-customizer {__version__}")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     s = sub.add_parser("new", help="create a starter theme spec (a name -> its own folder in the themes folder)")
@@ -509,6 +543,10 @@ def main(argv: list[str] | None = None) -> int:
     s.set_defaults(fn=cmd_ai_guide)
 
     from .ai import PRESETS
+    s = sub.add_parser("update", help="check for a new version, download it and replace this copy")
+    s.add_argument("--check", action="store_true", help="only say whether there is one")
+    s.set_defaults(fn=cmd_update)
+
     s = sub.add_parser("ai-setup", help="which AIs work here (agents, API keys, local models); --use to choose one")
     s.add_argument("--use", choices=list(PRESETS), metavar="KEY", help="choose this AI: " + ", ".join(PRESETS))
     s.add_argument("--model")

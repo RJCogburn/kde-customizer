@@ -5,6 +5,14 @@ What changed in each release of KDE Customizer. Downloads for every version are 
 
 ## Unreleased
 
+- **The version is easy to find:** in the window title, next to the name on the start page, and on a version button
+  at the right of the toolbar that opens **About** (what's new, links, *Copy version info* for bug reports).
+  `kdec --version` on the command line.
+- **Update from inside the app:** *About › Check for updates*, the start-page notice or the toolbar's “Update to …”
+  button downloads the new version, checks it against the release's checksums and replaces this copy (AppImage in
+  place, the `.tar.gz` install, or the `.deb` / `.rpm` / Arch package through the package manager), then offers to
+  restart. `kdec update [--check]` does the same. The daily new-version check now covers the packages too.
+
 ## 0.1.32 — 2026-11-29
 
 - **Use any AI.** Design with AI now works with command-line agents (Claude Code, OpenAI Codex CLI, Gemini CLI,
