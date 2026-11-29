@@ -155,6 +155,7 @@ class Main(ThemePage, ColorsPage, DesktopPage, PanelsPage, FontsPage, MotionPage
         self.start.discard_recovery.connect(self.discard_recovery)
         self.start.setup_check.connect(self.setup_check)
         self.start.install_shared.connect(lambda: self.install_shared(None))
+        self.start.choose_ai.connect(self._choose_ai)
         self.setAcceptDrops(True)
         self.stack = QStackedWidget()
         self.stack.addWidget(self.start)
@@ -186,6 +187,10 @@ class Main(ThemePage, ColorsPage, DesktopPage, PanelsPage, FontsPage, MotionPage
         else:
             self.show_start()
         self._update_title()
+
+    def _choose_ai(self):
+        self.ai.settings()
+        self.start.show_ai_bar()
 
     def _toolbar(self) -> None:
         """The toolbar actions and their shortcuts (Ctrl+F focuses Find a setting)."""

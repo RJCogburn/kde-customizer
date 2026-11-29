@@ -4,7 +4,6 @@ from __future__ import annotations
 import argparse
 import subprocess
 import sys
-from dataclasses import replace
 from pathlib import Path
 
 from . import build as builder
@@ -227,6 +226,59 @@ def cmd_ai_guide(a) -> int:
     return 0
 
 
+def _ai_provider(a):
+    """--provider (default: the one chosen with `kdec ai-setup` / the GUI, else the best one found) with --model,
+    --base-url and --command on top of its saved settings."""
+    from . import ai
+    key = None if a.provider == "auto" else a.provider
+    if key is None and not ai.configured() and not ai.recommended():
+        raise ai.AIError("no AI found on this computer — run `kdec ai-setup` to see the choices, or use --prompt-only "
+                         "and paste the prompt into any chat AI")
+    prov, api_key = ai.provider(key)
+    prov.model = a.model or prov.model
+    prov.base_url = a.base_url or prov.base_url
+    prov.command = getattr(a, "command", None) or prov.command
+    return prov, api_key
+
+
+def cmd_ai_setup(a) -> int:
+    """kdec ai-setup: which AIs work here; --use KEY saves the choice (shared with the GUI)."""
+    from . import ai
+    s = ai.load_settings()
+    if a.use:
+        s["provider"] = a.use
+        saved = s.setdefault("providers", {}).setdefault(a.use, {})
+        for f in ("model", "base_url", "command", "api_key"):
+            v = getattr(a, f)
+            if v is not None:
+                if v:
+                    saved[f] = v
+                else:
+                    saved.pop(f, None)
+        ai.save_settings(s)
+        prov, _ = ai.provider(a.use, s)
+        print(f"using {prov.name}{' · ' + prov.model if prov.model else ''} (saved in {ai.settings_path()})")
+        return 0
+    found = ai.detect(s)
+    chosen = s.get("provider")
+    width = max(len(k) for k in ai.PRESETS)
+    for k, p in ai.PRESETS.items():
+        ok, what = found[k]
+        mark = "*" if k == chosen else ("✓" if ok else " ")
+        print(f"{mark} {k:<{width}}  {p.name}: {what}")
+        if p.cost:
+            print(f"  {'':<{width}}  {p.cost}")
+    best = ai.recommended(found)
+    print()
+    if chosen in ai.PRESETS:
+        print(f"chosen: {chosen} (* above). Change it: kdec ai-setup --use KEY [--model M] [--base-url URL] "
+              "[--command CMD] [--api-key K]")
+    else:
+        print(f"nothing chosen yet: `kdec ai` uses {best or 'nothing (no AI found)'}. Choose: kdec ai-setup --use "
+              f"{best or 'KEY'}")
+    return 0
+
+
 def cmd_ai(a) -> int:
     """kdec ai: design or refine a theme with an AI (or print a prompt for any chat AI) and save it."""
     from . import ai
@@ -234,11 +286,9 @@ def cmd_ai(a) -> int:
     if a.prompt_only:
         print(ai.prompt_text(a.request, current, a.ref))
         return 0
-    prov = replace(ai.PRESETS[a.provider])
-    prov.model = a.model or prov.model
-    prov.base_url = a.base_url or prov.base_url
     try:
-        theme, note, problems = ai.generate(a.request, current, prov, use_wallpaper=not a.no_wallpaper,
+        prov, key = _ai_provider(a)
+        theme, note, problems = ai.generate(a.request, current, prov, api_key=key, use_wallpaper=not a.no_wallpaper,
                                             references=a.ref,
                                             log=lambda s: print(f"… {s}", file=sys.stderr))
     except ai.AIError as e:
@@ -341,9 +391,7 @@ def cmd_icons(a) -> int:
                                              model=a.image_model, log=log)
             mode = "image"
         else:
-            prov = replace(ai.PRESETS[a.provider])
-            prov.model = a.model or prov.model
-            prov.base_url = a.base_url or prov.base_url
+            prov, _ = _ai_provider(a)
             done = signature.generate_svg(theme, sig, prov, references=a.ref, only=only, log=log)
             mode = "svg"
     except (ai.AIError, signature.imagegen.ImageGenError, ValueError) as e:
@@ -461,14 +509,25 @@ def main(argv: list[str] | None = None) -> int:
     s.set_defaults(fn=cmd_ai_guide)
 
     from .ai import PRESETS
+    s = sub.add_parser("ai-setup", help="which AIs work here (agents, API keys, local models); --use to choose one")
+    s.add_argument("--use", choices=list(PRESETS), metavar="KEY", help="choose this AI: " + ", ".join(PRESETS))
+    s.add_argument("--model")
+    s.add_argument("--base-url")
+    s.add_argument("--command", help='its command line (Other command-line AI): "{prompt}" = the prompt as an argument')
+    s.add_argument("--api-key", help="saved readable by you only; leave out to use the provider's environment variable")
+    s.set_defaults(fn=cmd_ai_setup)
+
     s = sub.add_parser("ai", help="design or refine a theme with an AI")
     s.add_argument("request", help='e.g. "warm autumn theme, dock at the bottom"')
     s.add_argument("--from", dest="base", metavar="SPEC", help="refine this theme (its wallpaper is shown to the AI)")
     s.add_argument("-o", "--output", help="where to write (default: overwrite --from, else <name>.toml)")
     s.add_argument("--force", action="store_true")
-    s.add_argument("--provider", choices=sorted(PRESETS), default="claude-code")
-    s.add_argument("--model", help="model name (required for non-Claude providers)")
+    s.add_argument("--provider", choices=["auto", *PRESETS], default="auto",
+                   help="default: the AI chosen with `kdec ai-setup` (or in the GUI), else the best one found")
+    s.add_argument("--model", help="model name (default: the saved one / the provider's default)")
     s.add_argument("--base-url", help="override the provider's API URL")
+    s.add_argument("--command", help='command line of a command-line AI ("{prompt}" = the prompt as an argument, '
+                                     "else it's sent on stdin)")
     s.add_argument("--no-wallpaper", action="store_true", help="don't send the wallpaper image")
     s.add_argument("--ref", action="append", default=[], metavar="FILE",
                    help="image, PDF, .docx, text file or http(s) URL to build the theme from (repeatable)")
@@ -482,7 +541,8 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--style", help='icon look, e.g. "brushed gold metal, dark glass" (saved in the spec)')
     s.add_argument("--only", metavar="NAMES", help="comma-separated icons to (re)make, e.g. folder,user-home")
     s.add_argument("--ref", action="append", default=[], metavar="FILE", help="reference to match (svg mode)")
-    s.add_argument("--provider", choices=sorted(PRESETS), default="claude-code", help="AI for svg mode")
+    s.add_argument("--provider", choices=["auto", *PRESETS], default="auto", help="AI for svg mode")
+    s.add_argument("--command", help="command line of a command-line AI (svg mode)")
     s.add_argument("--model")
     s.add_argument("--base-url")
     s.add_argument("--image-url", default="http://127.0.0.1:7865",

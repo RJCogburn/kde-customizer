@@ -96,6 +96,7 @@ class StartPage(QWidget):
     discard_recovery = Signal()
     setup_check = Signal()
     install_shared = Signal()        # a theme someone exported (.tar.gz)
+    choose_ai = Signal()             # first run: pick the AI for Design with AI
 
     def __init__(self):
         super().__init__()
@@ -169,6 +170,30 @@ class StartPage(QWidget):
         self.update_bar.hide()
         v.addWidget(self.update_bar)
 
+        # first run: no AI chosen yet
+        self.ai_bar = QFrame()
+        self.ai_bar.setObjectName("aibar")
+        self.ai_bar.setStyleSheet("#aibar { background: rgba(155, 89, 182, 0.12); border: 1px solid "
+                                  "rgba(155, 89, 182, 0.55); border-radius: 6px; }")
+        ah = QHBoxLayout(self.ai_bar)
+        ah.setContentsMargins(10, 6, 6, 6)
+        icon = QLabel()
+        icon.setPixmap(QIcon.fromTheme("tools-wizard").pixmap(22, 22))
+        ah.addWidget(icon)
+        text = QLabel("<b>Design themes by describing them.</b> Choose the AI to use: an agent you're signed in "
+                      "to (Claude Code, Codex, Gemini CLI, Copilot…), an API key, or a model running on this "
+                      "computer (Ollama, LM Studio…). Free options included.")
+        text.setWordWrap(True)
+        ah.addWidget(text, 1)
+        b = QPushButton(QIcon.fromTheme("configure"), "Choose an AI…")
+        b.clicked.connect(self.choose_ai)
+        ah.addWidget(b)
+        b = QPushButton("Not now")
+        b.setToolTip("Hide this; you can choose an AI any time from the AI box in the editor")
+        b.clicked.connect(self._no_ai)
+        ah.addWidget(b)
+        v.addWidget(self.ai_bar)
+
         row = QHBoxLayout()
         for text, icon, sig, tip in [
             ("New theme", "document-new", self.new_theme, "Start from the default colors"),
@@ -215,6 +240,7 @@ class StartPage(QWidget):
         lay.setContentsMargins(0, 0, 0, 0)
         lay.addWidget(area)
         self.refresh()
+        self.show_ai_bar()
 
     def show_update(self, version: str, url: str) -> None:
         self.update_url = url
@@ -222,6 +248,16 @@ class StartPage(QWidget):
                                  f"{html.escape(__version__)}). Download it and replace this one; your themes and "
                                  "settings stay.")
         self.update_bar.show()
+
+    def show_ai_bar(self) -> None:
+        from .. import ai
+        s = QSettings("kdecustomizer", "kdec-gui")
+        self.ai_bar.setVisible(not ai.configured() and not s.value("start/hide_ai", False, type=bool)
+                               and not s.value("ai/provider", ""))
+
+    def _no_ai(self) -> None:
+        QSettings("kdecustomizer", "kdec-gui").setValue("start/hide_ai", True)
+        self.ai_bar.hide()
 
     def _no_updates(self) -> None:
         QSettings("kdecustomizer", "kdec-gui").setValue("updates/check", False)

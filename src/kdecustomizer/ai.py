@@ -30,23 +30,162 @@ CLAUDE_MODEL = "claude-opus-5-5"
 @dataclass
 class Provider:
     name: str
-    kind: str              # "claude-code" | "anthropic" | "openai"
+    kind: str              # "claude-code" | "anthropic" | "openai" (any /chat/completions server) | "agent" (a CLI)
     base_url: str = ""
     key_env: str = ""      # env var holding the API key ("" = no key needed)
     model: str = ""
+    command: str = ""      # agent: its command line; "{prompt}" = the prompt as an argument, otherwise on stdin
+    model_flag: str = ""   # agent: option that picks a model, e.g. "-m"
+    install: str = ""      # how to get it (shown when it's missing)
+    cost: str = ""         # one line on what it costs
 
 
 PRESETS: dict[str, Provider] = {
-    # Your Claude Code sign-in (same as the VS Code extension) — uses your Claude plan, no API key.
-    "claude-code": Provider("Claude Code (your login)", "claude-code"),
-    "claude": Provider("Claude API (key)", "anthropic", model=CLAUDE_MODEL),
-    "openai": Provider("OpenAI", "openai", "https://api.openai.com/v1", "OPENAI_API_KEY"),
-    "gemini": Provider("Google Gemini", "openai", "https://generativelanguage.googleapis.com/v1beta/openai",
-                       "GEMINI_API_KEY"),
-    "openrouter": Provider("OpenRouter", "openai", "https://openrouter.ai/api/v1", "OPENROUTER_API_KEY"),
-    "ollama": Provider("Ollama (local)", "openai", "http://localhost:11434/v1"),
-    "lmstudio": Provider("LM Studio (local)", "openai", "http://localhost:1234/v1"),
+    # command-line agents: they use their own sign-in, no API key here
+    "claude-code": Provider("Claude Code", "claude-code", install="npm install -g @anthropic-ai/claude-code",
+                            cost="uses your Claude subscription (sign in once by running `claude`)"),
+    "codex": Provider("OpenAI Codex CLI", "agent",
+                      command="codex exec --skip-git-repo-check --sandbox read-only --color never -",
+                      model_flag="-m", install="npm install -g @openai/codex",
+                      cost="uses your ChatGPT plan (sign in once by running `codex`)"),
+    "gemini-cli": Provider("Gemini CLI", "agent", command="gemini", model_flag="-m",
+                           install="npm install -g @google/gemini-cli",
+                           cost="free with a Google account (sign in once by running `gemini`)"),
+    "copilot": Provider("GitHub Copilot CLI", "agent", command="copilot -p {prompt}", model_flag="--model",
+                        install="npm install -g @github/copilot",
+                        cost="uses your GitHub Copilot plan (free tier available; sign in once by running `copilot`)"),
+    "opencode": Provider("opencode", "agent", command="opencode run {prompt}", model_flag="-m",
+                         install="npm install -g opencode-ai",
+                         cost="uses whichever provider you set up in opencode (local models work too)"),
+    "agent": Provider("Other command-line AI…", "agent",
+                      cost="any program that reads a prompt (on stdin, or as {prompt}) and prints its answer"),
+    # APIs
+    "claude": Provider("Claude API", "anthropic", key_env="ANTHROPIC_API_KEY", model=CLAUDE_MODEL,
+                       cost="paid per use (API key from console.anthropic.com)"),
+    "openai": Provider("OpenAI API", "openai", "https://api.openai.com/v1", "OPENAI_API_KEY",
+                       cost="paid per use (API key from platform.openai.com)"),
+    "gemini": Provider("Google Gemini API", "openai", "https://generativelanguage.googleapis.com/v1beta/openai",
+                       "GEMINI_API_KEY", model="gemini-2.5-flash",
+                       cost="free tier (API key from aistudio.google.com)"),
+    "openrouter": Provider("OpenRouter", "openai", "https://openrouter.ai/api/v1", "OPENROUTER_API_KEY",
+                           cost="hundreds of models; some free (names ending in :free)"),
+    # local servers
+    "ollama": Provider("Ollama (local)", "openai", "http://localhost:11434/v1", install="https://ollama.com",
+                       cost="free, runs on your computer"),
+    "lmstudio": Provider("LM Studio (local)", "openai", "http://localhost:1234/v1", install="https://lmstudio.ai",
+                         cost="free, runs on your computer (turn its server on)"),
+    "llamacpp": Provider("llama.cpp server (local)", "openai", "http://localhost:8080/v1",
+                         cost="free, runs on your computer (llama-server)"),
+    "custom": Provider("Other OpenAI-compatible server…", "openai",
+                       cost="vLLM, Jan, KoboldCpp, LocalAI, Groq, Mistral, DeepSeek, Together…: its URL ending in /v1"),
 }
+
+# the order `recommended()` tries them in: signed-in agents first (no key to paste), then keys, then local servers
+_PREFERENCE = ("claude-code", "codex", "gemini-cli", "copilot", "opencode", "claude", "gemini", "openai", "openrouter",
+               "ollama", "lmstudio", "llamacpp")
+
+
+def settings_path() -> Path:
+    base = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
+    return Path(base) / "kdecustomizer" / "ai.json"
+
+
+def load_settings() -> dict:
+    """{"provider": key, "providers": {key: {model, base_url, api_key, command}}} — shared by the GUI and `kdec ai`."""
+    try:
+        d = json.loads(settings_path().read_text())
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_settings(d: dict) -> None:
+    """Written readable by you only (it may hold API keys)."""
+    p = settings_path()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        json.dump(d, f, indent=1)
+    os.chmod(p, 0o600)
+
+
+def configured() -> bool:
+    return load_settings().get("provider") in PRESETS
+
+
+def provider(key: str | None = None, settings: dict | None = None) -> tuple[Provider, str | None]:
+    """The provider `key` (default: the chosen one, else the best one found) with your saved model/URL/command, and
+    its saved API key (None = use its environment variable)."""
+    s = load_settings() if settings is None else settings
+    key = key or s.get("provider") or recommended() or "claude-code"
+    prov = replace(PRESETS.get(key, PRESETS["claude-code"]))
+    saved = s.get("providers", {}).get(key, {})
+    for f in ("model", "base_url", "command"):
+        if saved.get(f):
+            setattr(prov, f, saved[f])
+    return prov, saved.get("api_key") or None
+
+
+def _which(name: str) -> str | None:
+    import shutil
+    return shutil.which(name)
+
+
+def _exe(prov: Provider) -> str | None:
+    import shlex
+    import shutil
+    if prov.kind == "claude-code":
+        return shutil.which("claude")
+    try:
+        argv = shlex.split(prov.command)
+    except ValueError:
+        return None
+    return shutil.which(argv[0]) if argv else None
+
+
+def list_models(prov: Provider, api_key: str | None = None, timeout: float = 3) -> list[str]:
+    """Model ids an OpenAI-compatible server offers ([] when it doesn't answer)."""
+    if prov.kind != "openai" or not prov.base_url:
+        return []
+    key = api_key or (os.environ.get(prov.key_env, "") if prov.key_env else "")
+    req = urllib.request.Request(prov.base_url.rstrip("/") + "/models",
+                                 headers={"Authorization": f"Bearer {key}"} if key else {})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            data = json.load(r)
+        return sorted(str(m["id"]).removeprefix("models/") for m in data.get("data", []) if "id" in m)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return []
+
+
+def detect(settings: dict | None = None, probe_timeout: float = 0.4) -> dict[str, tuple[bool, str]]:
+    """Which providers work on this computer right now: key -> (ready, what was found / what's missing)."""
+    s = load_settings() if settings is None else settings
+    out: dict[str, tuple[bool, str]] = {}
+    for k in PRESETS:
+        prov, key = provider(k, s)
+        if prov.kind in ("claude-code", "agent"):
+            if not prov.command and prov.kind == "agent":
+                out[k] = (False, "enter its command")
+                continue
+            exe = _exe(prov)
+            out[k] = (True, f"installed ({exe})") if exe else                 (False, "not installed" + (f" — {prov.install}" if prov.install else ""))
+        elif prov.base_url.startswith(("http://localhost", "http://127.")):
+            models = list_models(prov, key, probe_timeout)
+            out[k] = (True, f"running, {len(models)} model{'s' if len(models) != 1 else ''}") if models else                 (False, "installed, not running — start it with `ollama serve`" if k == "ollama" and _which("ollama")
+                 else "not running")
+        elif not prov.base_url and prov.kind == "openai":
+            out[k] = (False, "enter its API URL")
+        else:
+            has = key or (prov.key_env and os.environ.get(prov.key_env))
+            out[k] = (True, "API key saved" if key else f"API key in ${prov.key_env}") if has else                 (False, f"needs an API key (or ${prov.key_env})")
+    return out
+
+
+def recommended(found: dict[str, tuple[bool, str]] | None = None) -> str | None:
+    """The best provider that's ready here, or None."""
+    found = detect() if found is None else found
+    return next((k for k in _PREFERENCE if found.get(k, (False,))[0]), None)
 
 
 class AIError(RuntimeError):
@@ -460,6 +599,86 @@ def _call_anthropic(prov: Provider, system_prompt: str, messages: list[dict], ap
     return "".join(b.text for b in resp.content if b.type == "text")
 
 
+def _flatten(messages: list[dict], tmp: str, how: str) -> tuple[str, list[str]]:
+    """A conversation as one prompt for a single-shot CLI; images/PDFs are written into `tmp` and named in the text."""
+    parts: list[str] = []
+    files: dict[str, str] = {}  # file name -> base64 data
+    for m in messages:
+        blocks = [{"type": "text", "text": m["content"]}] if isinstance(m["content"], str) else m["content"]
+        texts = []
+        for b in blocks:
+            if b["type"] in ("image", "document"):
+                name = re.sub(r"[^\w.-]+", "_", b.get("_file") or f"attachment{len(files)}")
+                if name in files:
+                    name = f"{len(files)}-{name}"
+                files[name] = b["source"]["data"]
+                Path(tmp, name).write_bytes(base64.b64decode(b["source"]["data"]))
+                texts.append(f"(file ./{name} — {how})")
+            elif b["type"] == "text":
+                texts.append(b["text"])
+        who = "Me" if m["role"] == "user" else "You (earlier)"
+        parts.append(f"[{who}]\n" + "\n\n".join(texts))
+    prompt = "\n\n".join(parts) if len(parts) > 1 else "\n\n".join(parts).split("\n", 1)[1]
+    return prompt, list(files)
+
+
+_ARG_MAX = 100_000      # Linux refuses one argument over 128 KiB
+_ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+
+
+def _call_agent(prov: Provider, system_prompt: str, messages: list[dict], api_key: str | None) -> str:
+    """Run any command-line AI agent once (Codex, Gemini CLI, Copilot, opencode, your own…) in an empty temp folder.
+
+    The whole request goes on stdin, or in place of a `{prompt}` argument (a long one is written to ./prompt.md and
+    the argument asks the agent to read it). Attachments are files in that folder. Its printed output is the reply
+    (the ```toml block is found in it)."""
+    import shlex
+    import subprocess
+    import tempfile
+
+    try:
+        argv = shlex.split(prov.command)
+    except ValueError as e:
+        raise AIError(f"{prov.name}: can't read the command ({e})") from None
+    if not argv:
+        raise AIError(f"{prov.name}: enter the command that runs it in AI settings")
+    if not _exe(prov):
+        raise AIError(f"{prov.name}: `{argv[0]}` isn't installed" + (f" — {prov.install}" if prov.install else "")
+                      + ", or pick another AI in AI settings")
+    if prov.model and prov.model_flag:
+        at = len(argv) - 1 if argv[-1] in ("-", "{prompt}") else len(argv)
+        argv[at:at] = [prov.model_flag, prov.model]
+    with tempfile.TemporaryDirectory(prefix="kdec-ai-") as tmp:
+        prompt, _ = _flatten(messages, tmp, "read that file")
+        full = f"{system_prompt}\n\n---\n\n{prompt}"
+        stdin: str | None = full
+        if "{prompt}" in " ".join(argv):
+            stdin = None
+            if len(full.encode()) > _ARG_MAX:
+                Path(tmp, "prompt.md").write_text(full)
+                full = ("Read the file ./prompt.md in the current folder and do exactly what it asks. "
+                        "Reply with your answer only; don't change any files.")
+            argv = [a.replace("{prompt}", full) for a in argv]
+        env = dict(os.environ, NO_COLOR="1")
+        if api_key and prov.key_env:
+            env[prov.key_env] = api_key
+        try:
+            r = subprocess.run(argv, input=stdin, stdin=None if stdin is not None else subprocess.DEVNULL,
+                               capture_output=True, text=True, cwd=tmp, env=env, timeout=600)
+        except subprocess.TimeoutExpired:
+            raise AIError(f"{prov.name} took longer than 10 minutes — try a simpler request") from None
+        except OSError as e:
+            raise AIError(f"{prov.name}: couldn't run `{argv[0]}` ({e.strerror})") from None
+    out = _ANSI.sub("", r.stdout)
+    if r.returncode and "```" not in out:
+        msg = _ANSI.sub("", r.stderr or r.stdout).strip()[-400:]
+        hint = " — is it signed in? Run it once in a terminal" if prov.kind == "agent" else ""
+        raise AIError(f"{prov.name} failed: {msg or f'exit code {r.returncode}'}{hint}")
+    if not out.strip():
+        raise AIError(f"{prov.name} printed nothing" + (f": {r.stderr.strip()[-300:]}" if r.stderr.strip() else ""))
+    return out
+
+
 def _call_claude_code(prov: Provider, system_prompt: str, messages: list[dict], api_key: str | None) -> str:
     """Run the `claude` CLI headless (-p). It uses the user's Claude Code login, not an API key.
 
@@ -475,24 +694,7 @@ def _call_claude_code(prov: Provider, system_prompt: str, messages: list[dict], 
     if not exe:
         raise AIError("Claude Code isn't installed — install it, run `claude` once to sign in, then retry")
     with tempfile.TemporaryDirectory(prefix="kdec-ai-") as tmp:
-        parts: list[str] = []
-        files: dict[str, str] = {}  # file name -> base64 data (first message only; retries repeat it)
-        for m in messages:
-            blocks = [{"type": "text", "text": m["content"]}] if isinstance(m["content"], str) else m["content"]
-            texts = []
-            for b in blocks:
-                if b["type"] in ("image", "document"):
-                    name = re.sub(r"[^\w.-]+", "_", b.get("_file") or f"attachment{len(files)}")
-                    if name in files:
-                        name = f"{len(files)}-{name}"
-                    files[name] = b["source"]["data"]
-                    Path(tmp, name).write_bytes(base64.b64decode(b["source"]["data"]))
-                    texts.append(f"(file ./{name} — open it with the Read tool)")
-                elif b["type"] == "text":
-                    texts.append(b["text"])
-            who = "Me" if m["role"] == "user" else "You (earlier)"
-            parts.append(f"[{who}]\n" + "\n\n".join(texts))
-        prompt = "\n\n".join(parts) if len(parts) > 1 else "\n\n".join(parts).split("\n", 1)[1]
+        prompt, files = _flatten(messages, tmp, "open it with the Read tool")
 
         cmd = [exe, "-p", "--output-format", "json", "--system-prompt", system_prompt,
                # long PDFs take several Reads
@@ -544,8 +746,16 @@ def _to_openai(system_prompt: str, messages: list[dict]) -> list[dict]:
 def _call_openai(prov: Provider, system_prompt: str, messages: list[dict], api_key: str | None) -> str:
     """One request to an OpenAI-compatible /chat/completions endpoint (OpenAI, Gemini, OpenRouter, Ollama, LM Studio)
     with urllib. Returns the reply text."""
+    if not prov.base_url:
+        raise AIError(f"{prov.name}: enter the server's API URL in AI settings (it usually ends in /v1)")
     if not prov.model:
-        raise AIError(f"{prov.name}: choose a model name in AI settings")
+        models = list_models(prov, api_key)
+        if len(models) == 1:
+            prov = replace(prov, model=models[0])
+        else:
+            raise AIError(f"{prov.name}: choose a model in AI settings"
+                          + (f" (this server has: {', '.join(models[:8])}{'…' if len(models) > 8 else ''})"
+                             if models else ""))
     key = api_key or (os.environ.get(prov.key_env, "") if prov.key_env else "")
     if prov.key_env and not key:
         raise AIError(f"{prov.name}: set {prov.key_env} (or an API key in AI settings)")
@@ -569,7 +779,8 @@ def _call_openai(prov: Provider, system_prompt: str, messages: list[dict], api_k
 
 def call_provider(prov: Provider, system_prompt: str, messages: list[dict], api_key: str | None = None) -> str:
     """One round-trip to any provider. `messages` use Anthropic-style content blocks (text/image/document)."""
-    fn = {"claude-code": _call_claude_code, "anthropic": _call_anthropic}.get(prov.kind, _call_openai)
+    fn = {"claude-code": _call_claude_code, "anthropic": _call_anthropic, "agent": _call_agent}.get(prov.kind,
+                                                                                                   _call_openai)
     return fn(prov, system_prompt, messages, api_key)
 
 

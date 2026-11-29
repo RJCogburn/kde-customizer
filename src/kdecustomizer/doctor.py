@@ -98,7 +98,7 @@ def _rembg() -> tuple[bool, str]:
 # key, label: what run_iter() checks, in order (the GUI shows the rows before the results arrive)
 ORDER = [("plasma", "Plasma 6 tools"), ("kvantum", "Kvantum"), ("greeter", "Login screen manager"),
          ("pkexec", "pkexec (polkit)"), ("plymouth", "Plymouth"), ("flatpak", "Flatpak"),
-         ("papirus", "Papirus icons"), ("claude", "Claude Code"), ("imageai", "Local image AI"), ("rembg", "rembg")]
+         ("papirus", "Papirus icons"), ("ai", "AI for Design with AI"), ("imageai", "Local image AI"), ("rembg", "rembg")]
 
 
 def run(image_urls: list[str] | None = None, os_release: str | Path = "/etc/os-release") -> list[Check]:
@@ -134,10 +134,15 @@ def run_iter(image_urls: list[str] | None = None, os_release: str | Path = "/etc
     has_papirus = any(n.lower().startswith("papirus") for n in system.icon_themes())
     yield add("papirus", "Papirus icons", "a good base for generated icon sets", has_papirus, "installed",
               "generated icon sets use another base (Breeze works too)", "papirus")
-    yield add("claude", "Claude Code", "Design with AI, with your Claude login (the default AI provider)",
-              bool(shutil.which("claude")), "installed",
-              "pick another AI provider in the AI settings, or copy the prompt into any chat AI",
-              fix="npm install -g @anthropic-ai/claude-code")
+    from . import ai
+    found = ai.detect()
+    ready = [ai.PRESETS[k].name for k in ai._PREFERENCE if found[k][0]]
+    chosen = ai.load_settings().get("provider")
+    yield add("ai", "AI for Design with AI", "describing a theme instead of picking colors (any agent, API or local "
+              "model)", bool(ready), ("chosen: " + ai.PRESETS[chosen].name + "; " if chosen in ai.PRESETS else "")
+              + "ready: " + ", ".join(ready),
+              "none found — or copy the prompt into any chat AI (free)",
+              fix="npm install -g @google/gemini-cli (free with a Google account), or another AI: kdec ai-setup")
     ok, found = _image_ai(image_urls or IMAGE_AI_URLS)
     yield add("imageai", "Local image AI", "AI wallpapers and image icons (Fooocus, ComfyUI or A1111/Forge)", ok, found,
               "nothing answering at " + ", ".join(image_urls or IMAGE_AI_URLS) + " (only needed for those features)",
