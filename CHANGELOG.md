@@ -5,6 +5,8 @@ What changed in each release of KDE Customizer. Downloads for every version are 
 
 ## Unreleased
 
+## 0.1.30 — 2026-11-29
+
 - **System sounds**: a theme can bring its own sound theme, synthesized to fit the palette (login and logout,
   notifications, warnings, errors, devices, battery, trash, screenshots) in a soft, crisp, retro or ambient voice;
   or use your own sound files, or pick an installed sound theme. Listen to each one in the new **Effects** section.
