@@ -34,8 +34,12 @@ def parts(theme: spec.Theme) -> list[tuple[str, str, str]]:
         out.append(("browsers", " and ".join(moz) + " colors", "restart them to see it"))
     if a.vscode:
         out.append(("vscode", "VS Code color theme", "pick it in Color Theme afterwards"))
-    if a.kate:
-        out.append(("editors", "Kate / KWrite editor colors", "where installed; restart them to see it"))
+    eds = [n for n, on in [("Kate", a.kate), ("Neovim", a.neovim), ("Helix", a.helix), ("JetBrains", a.jetbrains)]
+           if on]
+    if eds:
+        out.append(("editors", "Editor colors", ", ".join(eds) + " (where installed)"))
+    if theme.lock_screen.generate:
+        out.append(("lock", "Lock screen", "background, clock, when it locks"))
     if theme.sounds_name:
         out.append(("sounds", "System sounds", "made for this theme" if theme.sounds.generate else theme.sounds_name))
     if theme.animations.generate:

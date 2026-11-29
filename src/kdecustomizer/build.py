@@ -70,15 +70,44 @@ def part_settings(theme: Theme) -> dict[str, dict[str, dict[str, dict[str, objec
         out["sounds"] = {"kdeglobals": {"Sounds": {"Theme": theme.sounds_name}}}
     if theme.animations.generate:
         out["animations"] = kwineffect.settings(theme)
+    if theme.lock_screen.generate:
+        out["lock"] = {"kscreenlockerrc": lock_settings(theme)}
     if theme.apps.kate:
         out["editors"] = {rc: {apps.KATE_GROUP: {"Color Theme": theme.name, "Auto Color Theme Selection": False}}
                           for rc in apps.KATE_RCS}
     return out
 
 
+def lock_settings(theme: Theme) -> dict[str, dict[str, object]]:
+    """kscreenlockerrc for [lock_screen]: when it locks, its background (the wallpaper package, our animated
+    wallpaper or the palette color; falls back when the theme has no such wallpaper), clock and media controls."""
+    ls = theme.lock_screen
+    daemon: dict[str, object] = {"Autolock": ls.timeout > 0, "LockGrace": ls.grace, "LockOnResume": ls.on_resume}
+    if ls.timeout:
+        daemon["Timeout"] = ls.timeout
+    bg = ls.background
+    if bg == "animated" and not theme.live_wallpaper.generate:
+        bg = "wallpaper"
+    if bg == "wallpaper" and not theme.wallpaper:
+        bg = "color"
+    plugin = {"wallpaper": "org.kde.image", "animated": livewallpaper.ID, "color": "org.kde.color"}[bg]
+    g: dict[str, dict[str, object]] = {"Daemon": daemon, "Greeter": {"WallpaperPlugin": plugin}}
+    if bg == "wallpaper":
+        pkg = f"$DATA/wallpapers/{theme.slug}"
+        g["Greeter/Wallpaper/org.kde.image/General"] = {"Image": pkg, "PreviewImage": pkg}
+    elif bg == "color":
+        from .color import parse
+        g["Greeter/Wallpaper/org.kde.color/General"] = {"Color": ",".join(map(str, parse(theme.palette.background)))}
+    g["Greeter/LnF/General"] = {"alwaysShowClock": ls.clock, "showMediaControls": ls.media_controls}
+    return g
+
+
 def _kwrite(file: str, group: str, key: str, value: object) -> str:
     v = ("true" if value else "false") if isinstance(value, bool) else str(value)
     groups = " ".join(f"--group {shlex.quote(g)}" for g in group.split("/"))
+    if v.startswith("$DATA/"):          # a path inside the user's data folder, expanded when install.sh runs
+        return (f"kwriteconfig6 --notify --file {shlex.quote(file)} {groups} --key {shlex.quote(key)} "
+                f'"$DATA"/{shlex.quote(v[len("$DATA/"):])}')
     # --notify: running apps that watch their config (Plasma, screen locker, notifications) reload it now
     return f"kwriteconfig6 --notify --file {shlex.quote(file)} {groups} --key {shlex.quote(key)} {shlex.quote(v)}"
 
@@ -276,8 +305,9 @@ SKIP_PARTS = {
     "terminals": ("TERMINALS", "--no-terminals", "kitty, Ghostty, WezTerm and Alacritty colors"),
     "browsers": ("BROWSERS", "--no-browsers", "Firefox and Thunderbird colors"),
     "vscode": ("VSCODE", "--no-vscode", "the VS Code color theme"),
-    "editors": ("EDITORS", "--no-editors", "Kate / KWrite / KDevelop editor colors"),
+    "editors": ("EDITORS", "--no-editors", "Kate, Neovim, Helix and JetBrains editor colors"),
     "sounds": ("SOUNDS", "--no-sounds", "the system sounds"),
+    "lock": ("LOCKSCREEN", "--no-lock", "the lock screen settings"),
     "animations": ("ANIMATIONS", "--no-animations", "window animations"),
     "tweaks": ("TWEAKS", "--no-tweaks", "the theme's tweaks (effects, window behavior…)"),
     "login": ("LOGIN", "--no-login", "the login screen (it needs the admin password)"),
@@ -307,13 +337,14 @@ def _write_install_script(theme: Theme, out: Path, fingerprint: str = "") -> Non
     s += _skippable("terminals", "terminals", _terminal_lines(theme))
     s += _skippable("browsers", "Firefox / Thunderbird", _mozilla_lines(theme))
     s += _skippable("vscode", "VS Code", _vscode_lines(theme))
-    s += _skippable("editors", "Kate / KWrite", _kate_lines(theme))
+    s += _skippable("editors", "editors", _editor_lines(theme))
     if theme.wallpaper or theme.live_wallpaper.generate:
         s += _skippable("wallpaper", "wallpaper", _wallpaper_lines(theme))
     s += _variant_lines(theme)
     s += _apply_lines(theme)
     s += _settings_lines(theme)
     s += _skippable("sounds", "system sounds", _sound_lines(theme))
+    s += _skippable("lock", "lock screen", _lock_lines(theme))
     s += _skippable("animations", "window animations", _animation_lines(theme))
     s += _follow_lines(theme)
     if theme.login_screen.generate or theme.boot_splash.generate:
@@ -810,6 +841,14 @@ def _sound_lines(theme: Theme) -> list[str]:
     return s
 
 
+def _lock_lines(theme: Theme) -> list[str]:
+    """[lock_screen]: kscreenlockerrc (the screen locker reads it the next time it locks)."""
+    if not theme.lock_screen.generate:
+        return []
+    return ['echo "==> lock screen"'] + [_kwrite("kscreenlockerrc", g, k, v)
+                                         for g, kv in lock_settings(theme).items() for k, v in kv.items()]
+
+
 def _animation_lines(theme: Theme) -> list[str]:
     """[animations]: our KWin effect (or none), the effect choices and animation speed, then KWin loads/unloads
     each effect now."""
@@ -824,6 +863,57 @@ def _animation_lines(theme: Theme) -> list[str]:
     for f, groups in part_settings(theme)["animations"].items():
         s += [_kwrite(f, g, k, v) for g, kv in groups.items() for k, v in kv.items()]
     return s + kwineffect.reload_lines()
+
+
+def _editor_lines(theme: Theme) -> list[str]:
+    """Kate/KWrite/KDevelop, Neovim, Helix, JetBrains IDEs: each only where installed."""
+    return _kate_lines(theme) + _neovim_lines(theme) + _helix_lines(theme) + _jetbrains_lines(theme)
+
+
+def _neovim_lines(theme: Theme) -> list[str]:
+    """Neovim: the colorscheme file only (init.lua/init.vim are the user's code)."""
+    if not theme.apps.neovim:
+        return []
+    name = theme.slug.lower()
+    return ['if command -v nvim >/dev/null 2>&1 || [[ -d "$CONF/nvim" ]]; then',
+            '  echo "==> Neovim"', '  mkdir -p "$CONF/nvim/colors"',
+            f'  cp "$DIR/apps/neovim/{name}.lua" "$CONF/nvim/colors/"',
+            f'  echo "  use it with :colorscheme {name} (or vim.cmd.colorscheme(\"{name}\") in init.lua)"',
+            "fi"]
+
+
+HELIX_CONFIG = '"$CONF/helix/config.toml"'
+HELIX_AWK = ("BEGIN { top = 1 } "
+             "top && /^[[:space:]]*\\[/ { if (!done) print t; done = 1; top = 0 } "
+             "top && /^[[:space:]]*theme[[:space:]]*=/ { if (!done) print t; done = 1; next } "
+             "{ print } END { if (!done) print t }")
+
+
+def _helix_lines(theme: Theme) -> list[str]:
+    """Helix: the theme file + `theme = "<slug>"` at the top level of config.toml (replaced, or added first)."""
+    if not theme.apps.helix:
+        return []
+    name, c = theme.slug.lower(), HELIX_CONFIG
+    return ['if command -v hx >/dev/null 2>&1 || command -v helix >/dev/null 2>&1 || [[ -d "$CONF/helix" ]]; then',
+            '  echo "==> Helix"', '  mkdir -p "$CONF/helix/themes"',
+            f'  cp "$DIR/apps/helix/{name}.toml" "$CONF/helix/themes/"',
+            f"  touch {c}",
+            "  # top-level keys come before the first [table]: replace an existing theme line there, else add one",
+            f"  awk -v t={shlex.quote(f'theme = {json.dumps(name)}')} {shlex.quote(HELIX_AWK)} {c} > {c}.tmp",
+            f'  cat {c}.tmp > {c}; rm -f {c}.tmp',
+            "fi"]
+
+
+def _jetbrains_lines(theme: Theme) -> list[str]:
+    """JetBrains IDEs (and Android Studio): the color scheme in each IDE's config folder; picked in Settings."""
+    if not theme.apps.jetbrains:
+        return []
+    return ['for J in "$CONF"/JetBrains/*/ "$CONF"/Google/AndroidStudio*/; do',
+            '  [[ -d "$J" ]] || continue',
+            '  echo "==> ${J%/}: color scheme (Settings › Editor › Color Scheme)"',
+            '  mkdir -p "$J/colors"',
+            f'  cp "$DIR/apps/jetbrains/{theme.slug}.icls" "$J/colors/"',
+            "done"]
 
 
 def _kate_lines(theme: Theme) -> list[str]:

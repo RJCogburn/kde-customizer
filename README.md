@@ -12,8 +12,8 @@ From about seven palette colors, one theme spec generates:
   outline, blur and adaptive transparency
 - an **app style** (Kvantum: buttons, fields, menus, tabs in your palette, with your corner radius;
   needs the `kvantum` package, otherwise apps keep Breeze)
-- a **cursor theme** in your palette (Breeze's cursors recolored: dark, inverted or accent body), for
-  Wayland and X11 apps
+- a **cursor theme** in your palette (Breeze's cursors recolored: dark, inverted or accent body; the busy
+  spinner can be a turning ring, orbiting dots or spreading rings), for Wayland and X11 apps
 - the **login screen** (Plasma Login Manager, or SDDM with a login theme of its own built from your palette): your colors, Plasma style, icons, cursors and wallpaper;
   installing asks for the admin password once, and again only when it changes
 - a **boot splash** (Plymouth: theme name, progress bar and the disk-unlock prompt in your palette; opt-in,
@@ -32,7 +32,9 @@ From about seven palette colors, one theme spec generates:
   in your colors; it follows light/dark switching and stands still under maximized windows
 - matching **kitty, Alacritty, WezTerm, Ghostty and VS Code** themes (where installed; your configs are kept, and
   switched-off apps are restored)
-- a matching **Kate / KWrite / KDevelop** editor color theme (where installed)
+- matching **Kate / KWrite / KDevelop, Neovim, Helix and JetBrains** editor themes (where installed)
+- the **lock screen** (opt-in): the theme's picture, the animated wallpaper or the palette color behind it, clock,
+  media controls, and when it locks
 - matching **Firefox** (and LibreWolf) and **Thunderbird**: toolbars, tabs, address bar and menus, through each
   profile's `userChrome.css` (restart the browser to see it)
 - **light and dark versions** (opt-in): the opposite version is built from the same hues, and Plasma switches
@@ -112,8 +114,8 @@ people with red-, green- or blue-blindness (or no color vision) see it, to check
 errors still look different.
 
 **Apply to desktop** first lists what will change, with a checkbox for each part you can leave as it is this
-time (wallpaper, panels, GTK apps, terminals, Firefox/Thunderbird, VS Code, Kate, sounds, animations, tweaks,
-login screen, boot splash); it remembers your choice per theme, and says whether you'll be asked for the admin password (only when
+time (wallpaper, panels, GTK apps, terminals, Firefox/Thunderbird, VS Code, editors, sounds, animations, lock screen,
+tweaks, login screen, boot splash); it remembers your choice per theme, and says whether you'll be asked for the admin password (only when
 the login screen or boot splash changed). Then it installs the theme and switches to it, showing each step. If
 something fails, it says in plain words what probably went wrong (a missing tool, a full disk, a cancelled
 password prompt…) and what to do.
@@ -172,8 +174,8 @@ rather than Breeze. Apply a theme again to update ones installed with older vers
 Someone you share an export with only needs `tar xzf Name.tar.gz && ./Name/install.sh`.
 Themes with `[login_screen]` or `[boot_splash]` ask for the admin password once (only when those parts changed).
 `./install.sh` leaves a part exactly as it is with `--no-login`, `--no-boot`, `--no-wallpaper`, `--no-gtk`,
-`--no-terminals`, `--no-browsers`, `--no-vscode`, `--no-editors`, `--no-sounds`, `--no-animations` or
-`--no-tweaks` (the header of install.sh lists them).
+`--no-terminals`, `--no-browsers`, `--no-vscode`, `--no-editors`, `--no-sounds`, `--no-animations`,
+`--no-lock` or `--no-tweaks` (the header of install.sh lists them).
 
 ## Tests
 

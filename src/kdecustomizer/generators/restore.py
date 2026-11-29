@@ -37,6 +37,7 @@ FILES = [
     "$CONF/kitty/kitty.conf", "$CONF/kitty/kde-customizer-theme.conf",
     "$CONF/ghostty/config", "$CONF/ghostty/config.ghostty",
     "$CONF/alacritty/alacritty.toml", "$CONF/alacritty/kde-customizer.toml",
+    "$CONF/helix/config.toml",
 ]
 LAYOUT_FILES = ["$CONF/plasma-org.kde.plasma.desktop-appletsrc", "$CONF/plasmashellrc"]
 KEEP = 10

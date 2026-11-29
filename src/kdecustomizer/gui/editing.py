@@ -48,6 +48,16 @@ class Editing:
         self.c_generate.setChecked(t.cursorset.generate)
         self.c_base.setCurrentText(t.cursorset.base)
         self.c_fill.setCurrentText(t.cursorset.fill)
+        self.c_busy.setCurrentText(t.cursorset.busy)
+        ls = t.lock_screen
+        self.lk_generate.setChecked(ls.generate)
+        self.lk_background.setCurrentText(ls.background)
+        self.lk_clock.setChecked(ls.clock)
+        self.lk_media.setChecked(ls.media_controls)
+        self.lk_resume.setChecked(ls.on_resume)
+        self.lk_timeout.setValue(ls.timeout)
+        self.lk_grace.setValue(ls.grace)
+        self._lock_generate_toggled(ls.generate)
         self._cursor_generate_toggled(t.cursorset.generate)
         self.w_generate.setChecked(t.widgets.generate)
         self.w_radius.setValue(t.widgets.radius)
@@ -111,6 +121,13 @@ class Editing:
         t.cursorset.generate = self.c_generate.isChecked()
         t.cursorset.base = self.c_base.currentText().strip() or "breeze_cursors"
         t.cursorset.fill = self.c_fill.currentText()
+        t.cursorset.busy = self.c_busy.currentText()
+        ls = t.lock_screen
+        ls.generate = self.lk_generate.isChecked()
+        ls.background = self.lk_background.currentText()
+        ls.clock, ls.media_controls = self.lk_clock.isChecked(), self.lk_media.isChecked()
+        ls.on_resume = self.lk_resume.isChecked()
+        ls.timeout, ls.grace = self.lk_timeout.value(), self.lk_grace.value()
         t.widgets.generate = self.w_generate.isChecked()
         t.widgets.radius = self.w_radius.value()
         t.plasma.radius = self.p_radius.value()
@@ -258,7 +275,7 @@ class Editing:
         except Exception:           # half-typed values: check again on the next edit
             return
         tabs = {"contrast": 1, "iconset": 3, "icons": 2, "cursor": 2, "widget": 2, "plasma": 2, "splash": 2,
-                "login": 2, "wallpaper": 2, "light_dark": 2, "sounds": 6}
+                "login": 2, "wallpaper": 2, "light_dark": 2, "sounds": 6, "lock": 2}
 
         def tab(p: str) -> int:
             return next((i for k, i in tabs.items() if p.startswith(k) or p.split()[0].startswith(k)), 1)

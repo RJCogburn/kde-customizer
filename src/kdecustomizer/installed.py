@@ -88,6 +88,8 @@ class Installed:
             d / "wallpapers" / s,
             d / "sounds" / f"{s}-Sounds",
             d / "org.kde.syntax-highlighting" / "themes" / f"{s}.theme",
+            c / "nvim" / "colors" / f"{s.lower()}.lua",
+            c / "helix" / "themes" / f"{s.lower()}.toml",
             d / "kde-customizer" / "follow" / self.id,
             _state() / "kde-customizer" / f"login-{s}",
             _state() / "kde-customizer" / f"boot-{s}",

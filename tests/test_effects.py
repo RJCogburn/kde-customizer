@@ -380,3 +380,133 @@ def test_effects_section_edits_the_theme(qapp, tmp_path):
     finally:
         w.dirty = False
         w.close()
+
+
+# ---- busy cursor ----
+
+@pytest.mark.parametrize("style", ["ring", "dots", "pulse"])
+def test_busy_spinner_replaces_wait(cursor_base, tmp_path, style):
+    from kdecustomizer import cursorset
+    t = spec.load(EXAMPLE)
+    t.cursorset.generate, t.cursorset.busy = True, style
+    (cursor_base / "cursors_scalable" / "progress").mkdir()
+    (cursor_base / "cursors_scalable" / "progress" / "p.svg").write_text("<svg width='32' height='32'></svg>")
+    (cursor_base / "cursors_scalable" / "progress" / "metadata.json").write_text(json.dumps(
+        [{"filename": "p.svg", "hotspot_x": 4, "hotspot_y": 4, "nominal_size": 24}]))
+    out = cursorset.build(t, tmp_path)
+    for name, hotspot in (("wait", 16), ("progress", 4)):
+        meta = json.loads((out / "cursors_scalable" / name / "metadata.json").read_text())
+        assert len(meta) == cursorset.SPIN_FRAMES and meta[0]["hotspot_x"] == hotspot
+        files = sorted(p.name for p in (out / "cursors_scalable" / name).iterdir() if p.suffix == ".svg")
+        assert files == [m["filename"] for m in meta]
+        first = (out / "cursors_scalable" / name / files[0]).read_text()
+        assert t.palette.accent.lower() in first.lower() or cursorset.colors(t)["accent"] in first
+        assert first != (out / "cursors_scalable" / name / files[6]).read_text()     # it moves
+    assert (out / "cursors_scalable" / "arrow").is_symlink()
+    if pyside6():
+        assert (out / "cursors" / "wait").read_bytes()[:4] == b"Xcur"
+    t.cursorset.busy = "base"                      # the base's spinner, recolored, as before
+    out = cursorset.build(t, tmp_path / "b")
+    assert len(json.loads((out / "cursors_scalable" / "wait" / "metadata.json").read_text())) == 2
+
+
+# ---- lock screen ----
+
+def test_lock_screen_settings(theme, tmp_path):
+    ls = theme.lock_screen
+    ls.generate, ls.timeout, ls.grace, ls.on_resume, ls.media_controls = True, 0, 10, False, False
+    theme.wallpaper = str(tmp_path / "w.png")
+    Path(theme.wallpaper).write_bytes(png(8, 8))
+    g = build.lock_settings(theme)
+    assert g["Daemon"] == {"Autolock": False, "LockGrace": 10, "LockOnResume": False}
+    assert g["Greeter"]["WallpaperPlugin"] == "org.kde.image"
+    assert g["Greeter/Wallpaper/org.kde.image/General"]["Image"] == "$DATA/wallpapers/Midnight"
+    assert g["Greeter/LnF/General"] == {"alwaysShowClock": True, "showMediaControls": False}
+    ls.background, ls.timeout = "animated", 15
+    g = build.lock_settings(theme)
+    assert g["Greeter"]["WallpaperPlugin"] == livewallpaper.ID and g["Daemon"]["Timeout"] == 15
+    theme.live_wallpaper.generate = False         # falls back: picture, then color
+    assert build.lock_settings(theme)["Greeter"]["WallpaperPlugin"] == "org.kde.image"
+    theme.wallpaper = ""
+    g = build.lock_settings(theme)
+    assert g["Greeter"]["WallpaperPlugin"] == "org.kde.color"
+    assert g["Greeter/Wallpaper/org.kde.color/General"]["Color"] == "30,31,41" or "," in \
+        g["Greeter/Wallpaper/org.kde.color/General"]["Color"]
+    sh = (build.build(theme, tmp_path / "b") / "install.sh").read_text()
+    assert "--file kscreenlockerrc --group Greeter --key WallpaperPlugin org.kde.color" in sh
+    assert "LOCKSCREEN" in sh and "--no-lock" in sh
+    assert ("kscreenlockerrc", ("Daemon",), "LockGrace") in restore.keys(theme)
+
+
+@pytest.mark.skipif(not (have("kwriteconfig6") and have("kreadconfig6")), reason="needs KConfig tools")
+def test_lock_screen_install_expands_the_data_path(theme, tmp_path):
+    theme.lock_screen.generate = True
+    theme.live_wallpaper.generate = theme.sounds.generate = theme.animations.generate = False
+    theme.wallpaper = str(tmp_path / "w.png")
+    Path(theme.wallpaper).write_bytes(png(8, 8))
+    env, _log = _stubs(tmp_path, SESSION)
+    out = build.build(theme, tmp_path / "b")
+    r = subprocess.run(["bash", str(out / "install.sh"), "--no-login", "--no-boot"], env=env, capture_output=True,
+                       text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+    text = (Path(os.environ["XDG_CONFIG_HOME"]) / "kscreenlockerrc").read_text()
+    assert f"Image={os.environ['XDG_DATA_HOME']}/wallpapers/Midnight" in text
+
+
+# ---- Neovim / Helix / JetBrains ----
+
+def test_editor_themes(theme):
+    from xml.dom import minidom
+    files = apps.files(theme)
+    assert {"neovim/midnight.lua", "helix/midnight.toml", "jetbrains/Midnight.icls"} <= set(files)
+    hx = tomllib.loads(files["helix/midnight.toml"])
+    assert hx["palette"]["bg"].startswith("#") and hx["ui.menu.selected"]["bg"] == "accent"
+    for v in (v for k, v in hx.items() if k != "palette"):      # every name used is a palette entry
+        for name in ([v] if isinstance(v, str) else [x for x in v.values() if isinstance(x, str)]):
+            assert name in hx["palette"], name
+    doc = minidom.parseString(files["jetbrains/Midnight.icls"])
+    assert doc.documentElement.getAttribute("parent_scheme") == "Darcula"
+    assert all("#" not in o.getAttribute("value") for o in doc.getElementsByTagName("option"))
+    theme.apps = spec.Apps(neovim=False, helix=False, jetbrains=False)
+    assert not {"neovim/midnight.lua", "helix/midnight.toml"} & set(apps.files(theme))
+
+
+@pytest.mark.skipif(not have("lua") and not have("luajit"), reason="needs lua")
+def test_neovim_colorscheme_runs(theme, tmp_path):
+    stub = """
+local hls = {}
+vim = { cmd = function() end, o = {}, g = {}, fn = { exists = function() return 0 end },
+        api = { nvim_set_hl = function(_, g, o) hls[g] = o end } }
+dofile(arg[1])
+assert(vim.g.colors_name == "midnight" and vim.o.background == "dark")
+assert(hls.Normal.bg and hls.Comment.italic and vim.g.terminal_color_15)
+print("ok")
+"""
+    (tmp_path / "stub.lua").write_text(stub)
+    (tmp_path / "c.lua").write_text(apps.neovim(theme))
+    lua = "lua" if have("lua") else "luajit"
+    r = subprocess.run([lua, str(tmp_path / "stub.lua"), str(tmp_path / "c.lua")], capture_output=True, text=True)
+    assert r.stdout.strip() == "ok", r.stderr
+
+
+@pytest.mark.skipif(not (have("kwriteconfig6") and have("kreadconfig6")), reason="needs KConfig tools")
+def test_install_sets_helix_and_copies_editor_themes(theme, tmp_path):
+    theme.live_wallpaper.generate = theme.sounds.generate = theme.animations.generate = False
+    conf = Path(os.environ["XDG_CONFIG_HOME"])
+    (conf / "helix").mkdir()
+    (conf / "helix" / "config.toml").write_text('theme = "onedark"\n\n[editor]\nmouse = false\n')
+    (conf / "nvim").mkdir()
+    (conf / "JetBrains" / "PyCharm2026.2").mkdir(parents=True)
+    env, _log = _stubs(tmp_path, SESSION)
+    out = build.build(theme, tmp_path / "b")
+    r = subprocess.run(["bash", str(out / "install.sh"), "--no-login", "--no-boot"], env=env, capture_output=True,
+                       text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+    cfg = tomllib.loads((conf / "helix" / "config.toml").read_text())
+    assert cfg == {"theme": "midnight", "editor": {"mouse": False}}
+    assert (conf / "helix/themes/midnight.toml").is_file() and (conf / "nvim/colors/midnight.lua").is_file()
+    assert (conf / "JetBrains/PyCharm2026.2/colors/Midnight.icls").is_file()
+    # Undo Apply brings helix's config back
+    rp = sorted((Path(os.environ["XDG_STATE_HOME"]) / "kde-customizer/restore").iterdir())[-1] / "restore.sh"
+    subprocess.run(["bash", str(rp)], env=env, capture_output=True)
+    assert (conf / "helix" / "config.toml").read_text().startswith('theme = "onedark"')

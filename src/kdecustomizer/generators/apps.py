@@ -1,4 +1,5 @@
-"""Other terminals and editors in the theme: kitty, Alacritty, WezTerm, Ghostty, VS Code (and VSCodium/Code-OSS).
+"""Other terminals and editors in the theme: kitty, Alacritty, WezTerm, Ghostty, VS Code (and VSCodium/Code-OSS),
+Kate/KWrite/KDevelop, Neovim, Helix and JetBrains IDEs.
 
 Terminal colors come from konsole.ansi() — the same 16 colors + background/foreground as the Konsole scheme —
 and VS Code's workbench from colors.scheme(), so every app matches the KDE color scheme.
@@ -302,6 +303,12 @@ def files(theme: Theme) -> dict[str, str | bytes]:
     a, out = theme.apps, {}
     if a.kate:
         out[f"kate/{theme.slug}.theme"] = kate(theme)
+    if a.neovim:
+        out[f"neovim/{theme.slug.lower()}.lua"] = neovim(theme)
+    if a.helix:
+        out[f"helix/{theme.slug.lower()}.toml"] = helix(theme)
+    if a.jetbrains:
+        out[f"jetbrains/{theme.slug}.icls"] = jetbrains(theme)
     if a.kitty:
         out[f"kitty/{theme.slug}.conf"] = kitty(theme)
     if a.alacritty:
@@ -314,3 +321,193 @@ def files(theme: Theme) -> dict[str, str | bytes]:
         out[f"vscode/{vscode_id(theme)}.vsix"] = vsix(theme)
     return out
 
+
+
+# --- Neovim / Helix / JetBrains -----------------------------------------------------------------------
+
+def _editor_colors(theme: Theme) -> dict[str, str]:
+    """The colors every editor theme here is made of (same roles as Kate's and VS Code's)."""
+    s = colors_gen.scheme(theme)
+    p = theme.palette.resolved()
+    view, win, sel, head = s["Colors:View"], s["Colors:Window"], s["Colors:Selection"], s["Colors:Header"]
+    a = _ansi(theme)
+    return {
+        "bg": _h(view["BackgroundNormal"]), "fg": _h(view["ForegroundNormal"]), "surface": _h(win["BackgroundNormal"]),
+        "header": _h(head["BackgroundNormal"]), "header_fg": _h(head["ForegroundNormal"]),
+        "accent": _h(sel["BackgroundNormal"]), "on_accent": _h(sel["ForegroundNormal"]),
+        "dim": _h(win["ForegroundInactive"]),
+        "selection": _h(mix(view["BackgroundNormal"], sel["BackgroundNormal"], 0.45)),
+        "line": _h(mix(view["BackgroundNormal"], view["ForegroundNormal"], 0.05)),
+        "border": _h(mix(view["BackgroundNormal"], view["ForegroundNormal"], 0.12)),
+        "search": _h(mix(view["BackgroundNormal"], p.neutral, 0.4)),
+        "positive": _h(p.positive), "neutral": _h(p.neutral), "negative": _h(p.negative), "link": _h(p.link),
+        "keyword": a["color5"], "function": a["color4"], "string": a["color2"], "number": a["color3"],
+        "type": a["color6"], "parameter": a["color11"], "special": a["color9"], "import": a["color13"],
+        **{f"color{i}": a[f"color{i}"] for i in range(16)},
+    }
+
+
+def neovim(theme: Theme) -> str:
+    """Neovim colorscheme (colors/<slug>.lua): the standard groups (Tree-sitter and LSP groups link to them by
+    default), diagnostics and the terminal palette."""
+    c = _editor_colors(theme)
+    name = theme.slug.lower()
+    groups = {
+        "Normal": {"fg": c["fg"], "bg": c["bg"]}, "NormalFloat": {"fg": c["fg"], "bg": c["surface"]},
+        "FloatBorder": {"fg": c["border"], "bg": c["surface"]}, "WinSeparator": {"fg": c["border"]},
+        "Comment": {"fg": c["dim"], "italic": True}, "Constant": {"fg": c["number"]}, "String": {"fg": c["string"]},
+        "Character": {"fg": c["string"]}, "Number": {"fg": c["number"]}, "Boolean": {"fg": c["number"]},
+        "Float": {"fg": c["number"]}, "Identifier": {"fg": c["fg"]}, "Function": {"fg": c["function"]},
+        "Statement": {"fg": c["keyword"], "bold": True}, "Keyword": {"fg": c["keyword"], "bold": True},
+        "Conditional": {"fg": c["keyword"], "bold": True}, "Repeat": {"fg": c["keyword"], "bold": True},
+        "Operator": {"fg": c["fg"]}, "PreProc": {"fg": c["import"]}, "Include": {"fg": c["import"]},
+        "Type": {"fg": c["type"]}, "Special": {"fg": c["special"]}, "Delimiter": {"fg": c["fg"]},
+        "Title": {"fg": c["accent"], "bold": True}, "Directory": {"fg": c["function"]},
+        "Todo": {"fg": c["on_accent"], "bg": c["accent"], "bold": True},
+        "Error": {"fg": c["negative"]}, "ErrorMsg": {"fg": c["negative"]}, "WarningMsg": {"fg": c["neutral"]},
+        "LineNr": {"fg": c["dim"]}, "CursorLineNr": {"fg": c["fg"], "bold": True},
+        "CursorLine": {"bg": c["line"]}, "ColorColumn": {"bg": c["line"]}, "SignColumn": {"bg": c["bg"]},
+        "Visual": {"bg": c["selection"]}, "Search": {"bg": c["search"]},
+        "IncSearch": {"fg": c["on_accent"], "bg": c["accent"]}, "CurSearch": {"fg": c["on_accent"], "bg": c["accent"]},
+        "MatchParen": {"bg": c["selection"], "bold": True},
+        "Pmenu": {"fg": c["fg"], "bg": c["surface"]}, "PmenuSel": {"fg": c["on_accent"], "bg": c["accent"]},
+        "PmenuSbar": {"bg": c["surface"]}, "PmenuThumb": {"bg": c["border"]},
+        "StatusLine": {"fg": c["header_fg"], "bg": c["header"]}, "StatusLineNC": {"fg": c["dim"], "bg": c["surface"]},
+        "TabLine": {"fg": c["dim"], "bg": c["surface"]}, "TabLineFill": {"bg": c["surface"]},
+        "TabLineSel": {"fg": c["fg"], "bg": c["bg"], "bold": True},
+        "Folded": {"fg": c["dim"], "bg": c["line"]}, "NonText": {"fg": c["border"]}, "Whitespace": {"fg": c["border"]},
+        "DiffAdd": {"bg": _h(mix(c["bg"], c["positive"], 0.2))},
+        "DiffChange": {"bg": _h(mix(c["bg"], c["neutral"], 0.15))},
+        "DiffDelete": {"fg": c["negative"], "bg": _h(mix(c["bg"], c["negative"], 0.15))},
+        "DiffText": {"bg": _h(mix(c["bg"], c["neutral"], 0.35))},
+        "DiagnosticError": {"fg": c["negative"]}, "DiagnosticWarn": {"fg": c["neutral"]},
+        "DiagnosticInfo": {"fg": c["link"]}, "DiagnosticHint": {"fg": c["type"]},
+        "DiagnosticUnderlineError": {"sp": c["negative"], "undercurl": True},
+        "DiagnosticUnderlineWarn": {"sp": c["neutral"], "undercurl": True},
+        "SpellBad": {"sp": c["negative"], "undercurl": True},
+        "@variable.parameter": {"fg": c["parameter"], "italic": True},
+    }
+
+    def lua(v):
+        return ("true" if v else "false") if isinstance(v, bool) else f'"{v}"'
+    lines = [f"-- {theme.name}, generated by kde-customizer. Use it with :colorscheme {name}",
+             'vim.cmd("highlight clear")',
+             'if vim.fn.exists("syntax_on") == 1 then vim.cmd("syntax reset") end',
+             f'vim.o.background = "{"dark" if theme.dark else "light"}"',
+             f'vim.g.colors_name = "{name}"',
+             "local hl = function(group, opts) vim.api.nvim_set_hl(0, group, opts) end"]
+    lines += [f'hl("{g}", {{ ' + ", ".join(f"{k} = {lua(v)}" for k, v in o.items()) + " })"
+              for g, o in groups.items()]
+    lines += [f'vim.g.terminal_color_{i} = "{c[f"color{i}"]}"' for i in range(16)]
+    return "\n".join(lines) + "\n"
+
+
+def helix(theme: Theme) -> str:
+    """Helix theme (themes/<slug>.toml)."""
+    c = _editor_colors(theme)
+    q = json.dumps
+    rows = {
+        "ui.background": {"bg": "bg"}, "ui.text": "fg", "ui.text.focus": {"fg": "fg", "modifiers": ["bold"]},
+        "ui.cursor": {"fg": "bg", "bg": "dim"}, "ui.cursor.primary": {"fg": "on_accent", "bg": "accent"},
+        "ui.cursor.match": {"bg": "selection", "modifiers": ["bold"]},
+        "ui.selection": {"bg": "selection"}, "ui.cursorline.primary": {"bg": "line"},
+        "ui.linenr": "dim", "ui.linenr.selected": {"fg": "fg", "modifiers": ["bold"]},
+        "ui.statusline": {"fg": "header_fg", "bg": "header"}, "ui.statusline.inactive": {"fg": "dim", "bg": "surface"},
+        "ui.statusline.insert": {"fg": "on_accent", "bg": "positive"},
+        "ui.statusline.select": {"fg": "on_accent", "bg": "accent"},
+        "ui.popup": {"fg": "fg", "bg": "surface"}, "ui.window": "border", "ui.help": {"fg": "fg", "bg": "surface"},
+        "ui.menu": {"fg": "fg", "bg": "surface"}, "ui.menu.selected": {"fg": "on_accent", "bg": "accent"},
+        "ui.virtual.whitespace": "border", "ui.virtual.indent-guide": "border", "ui.virtual.ruler": {"bg": "line"},
+        "ui.virtual.inlay-hint": "dim", "ui.bufferline": {"fg": "dim", "bg": "surface"},
+        "ui.bufferline.active": {"fg": "fg", "bg": "bg"},
+        "comment": {"fg": "dim", "modifiers": ["italic"]}, "keyword": "keyword", "keyword.control": "keyword",
+        "function": "function", "type": "type", "constructor": "type", "constant": "number",
+        "constant.numeric": "number", "constant.character": "string", "string": "string", "variable": "fg",
+        "variable.parameter": {"fg": "parameter", "modifiers": ["italic"]}, "attribute": "number",
+        "tag": "accent", "namespace": "import", "operator": "fg", "punctuation": "fg", "special": "special",
+        "label": "accent", "markup.heading": {"fg": "accent", "modifiers": ["bold"]},
+        "markup.link.url": {"fg": "link", "modifiers": ["underlined"]},
+        "diff.plus": "positive", "diff.minus": "negative", "diff.delta": "neutral",
+        "error": "negative", "warning": "neutral", "info": "link", "hint": "type",
+        "diagnostic.error": {"underline": {"color": "negative", "style": "curl"}},
+        "diagnostic.warning": {"underline": {"color": "neutral", "style": "curl"}},
+    }
+
+    def val(v):
+        if isinstance(v, str):
+            return q(v)
+        parts = []
+        for k, x in v.items():
+            if isinstance(x, list):
+                parts.append(f"{k} = [{', '.join(q(i) for i in x)}]")
+            elif isinstance(x, dict):
+                parts.append(f"{k} = {{ " + ", ".join(f"{kk} = {q(xx)}" for kk, xx in x.items()) + " }")
+            else:
+                parts.append(f"{k} = {q(x)}")
+        return "{ " + ", ".join(parts) + " }"
+    lines = [f"# {theme.name}, generated by kde-customizer"]
+    lines += [f"{q(k)} = {val(v)}" for k, v in rows.items()]
+    lines += ["", "[palette]"] + [f"{k} = {q(v)}" for k, v in c.items() if not k.startswith("color")]
+    return "\n".join(lines) + "\n"
+
+
+def jetbrains(theme: Theme) -> str:
+    """JetBrains editor color scheme (.icls), based on Darcula or the light Default scheme."""
+    from xml.sax.saxutils import quoteattr
+    c = {k: v.lstrip("#") for k, v in _editor_colors(theme).items()}
+
+    def attr(name, fg="", bg="", font=0, effect="", effect_type=None):
+        o = [f'<option name="FOREGROUND" value="{fg}"/>'] if fg else []
+        o += [f'<option name="BACKGROUND" value="{bg}"/>'] if bg else []
+        o += [f'<option name="FONT_TYPE" value="{font}"/>'] if font else []
+        if effect:
+            o += [f'<option name="EFFECT_COLOR" value="{effect}"/>', f'<option name="EFFECT_TYPE" value="{effect_type}"/>']
+        return f'    <option name="{name}"><value>{"".join(o)}</value></option>'
+    colors = {"CARET_COLOR": c["accent"], "CARET_ROW_COLOR": c["line"], "GUTTER_BACKGROUND": c["bg"],
+              "LINE_NUMBERS_COLOR": c["dim"], "LINE_NUMBER_ON_CARET_ROW_COLOR": c["fg"],
+              "SELECTION_BACKGROUND": c["selection"], "INDENT_GUIDE": c["border"], "SELECTED_INDENT_GUIDE": c["dim"],
+              "RIGHT_MARGIN_COLOR": c["border"], "WHITESPACES": c["border"], "TEARLINE_COLOR": c["border"],
+              "CONSOLE_BACKGROUND_KEY": c["bg"], "DOCUMENTATION_COLOR": c["surface"],
+              "ADDED_LINES_COLOR": c["positive"], "MODIFIED_LINES_COLOR": c["neutral"],
+              "DELETED_LINES_COLOR": c["negative"]}
+    attrs = [
+        attr("TEXT", c["fg"], c["bg"]),
+        attr("DEFAULT_KEYWORD", c["keyword"], font=1), attr("DEFAULT_STRING", c["string"]),
+        attr("DEFAULT_VALID_STRING_ESCAPE", c["special"]), attr("DEFAULT_NUMBER", c["number"]),
+        attr("DEFAULT_CONSTANT", c["number"], font=2), attr("DEFAULT_LINE_COMMENT", c["dim"], font=2),
+        attr("DEFAULT_BLOCK_COMMENT", c["dim"], font=2), attr("DEFAULT_DOC_COMMENT", c["string"], font=2),
+        attr("DEFAULT_FUNCTION_DECLARATION", c["function"]), attr("DEFAULT_FUNCTION_CALL", c["function"]),
+        attr("DEFAULT_CLASS_NAME", c["type"]), attr("DEFAULT_INTERFACE_NAME", c["type"]),
+        attr("DEFAULT_IDENTIFIER", c["fg"]), attr("DEFAULT_PARAMETER", c["parameter"], font=2),
+        attr("DEFAULT_LOCAL_VARIABLE", c["fg"]), attr("DEFAULT_INSTANCE_FIELD", c["parameter"]),
+        attr("DEFAULT_STATIC_FIELD", c["parameter"], font=2), attr("DEFAULT_PREDEFINED_SYMBOL", c["type"]),
+        attr("DEFAULT_METADATA", c["import"]), attr("DEFAULT_OPERATION_SIGN", c["fg"]),
+        attr("DEFAULT_TAG", c["accent"]), attr("DEFAULT_ATTRIBUTE", c["number"]),
+        attr("DEFAULT_ENTITY", c["special"]),
+        attr("ERRORS_ATTRIBUTES", effect=c["negative"], effect_type=2),
+        attr("WARNING_ATTRIBUTES", effect=c["neutral"], effect_type=2),
+        attr("TODO_DEFAULT_ATTRIBUTES", c["accent"], font=3),
+        attr("SEARCH_RESULT_ATTRIBUTES", bg=c["search"]), attr("TEXT_SEARCH_RESULT_ATTRIBUTES", bg=c["search"]),
+        attr("IDENTIFIER_UNDER_CARET_ATTRIBUTES", bg=c["selection"]),
+        attr("MATCHED_BRACE_ATTRIBUTES", bg=c["selection"], font=1),
+        attr("HYPERLINK_ATTRIBUTES", c["link"], effect=c["link"], effect_type=1),
+    ]
+    for i, n in enumerate(ANSI_NAMES):
+        attrs.append(attr(f"CONSOLE_{n.upper()}_OUTPUT", c[f"color{i}"]))
+        attrs.append(attr(f"CONSOLE_{'GRAY' if n == 'white' else 'DARKGRAY' if n == 'black' else n.upper()}"
+                          f"{'' if n in ('white', 'black') else '_BRIGHT'}_OUTPUT", c[f"color{i + 8}"]))
+    return "\n".join([
+        f'<scheme name={quoteattr(theme.name)} version="142" parent_scheme="{"Darcula" if theme.dark else "Default"}">',
+        "  <metaInfo>",
+        '    <property name="ide">idea</property>',
+        f'    <property name="originalScheme">{"Darcula" if theme.dark else "Default"}</property>',
+        "  </metaInfo>",
+        "  <colors>",
+        *[f'    <option name="{k}" value="{v}"/>' for k, v in colors.items()],
+        "  </colors>",
+        "  <attributes>",
+        *attrs,
+        "  </attributes>",
+        "</scheme>",
+        "",
+    ])

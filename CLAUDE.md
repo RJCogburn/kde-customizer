@@ -119,7 +119,24 @@ plugin (`plugin|image`). `[light_dark] wallpaper` = picture for the opposite ver
 sets `[KTextEditor Renderer] Color Theme` + `Auto Color Theme Selection=false` in katerc/kwriterc/kdeveloprc (only
 for installed editors); follow.sh switches it with light/dark. Check with `ksyntaxhighlighter6 --list-themes` and
 `-t <Name> -f html` (needs `/usr/share` in XDG_DATA_DIRS for the syntax files).
-`build.part_settings()` = config keys of the skippable parts (sounds, animations, editors); `restore.keys()` adds them.
+Neovim (`apps.neovim()` → `$CONF/nvim/colors/<slug>.lua`, init.lua untouched), Helix (`apps.helix()` → `themes/
+<slug>.toml`; `HELIX_AWK` replaces/adds the top-level `theme =` line in config.toml, which restore points keep),
+JetBrains (`apps.jetbrains()` = `.icls`, copied into every `$CONF/JetBrains/*/colors/` and Android Studio's). Test
+the Lua with plain `lua` + a stub `vim` table (no nvim needed).
+`build.part_settings()` = config keys of the skippable parts (sounds, lock, animations, editors); `restore.keys()`
+adds them. `_kwrite()` expands values starting with `$DATA/` at install time.
+
+## Lock screen (`[lock_screen] generate = true`)
+`build.lock_settings()` → kscreenlockerrc: `[Daemon]` Autolock/Timeout/LockGrace/LockOnResume, `[Greeter]
+WallpaperPlugin` (org.kde.image with Image = the theme's wallpaper package `$DATA/wallpapers/<Slug>`, our
+org.kdecustomizer.live, or org.kde.color with `Color=r,g,b`; falls back image → color when missing), `[Greeter][LnF]
+[General]` alwaysShowClock/showMediaControls (schema: `/usr/share/plasma/shells/org.kde.plasma.desktop/contents/
+lockscreen/config.xml`, `/usr/share/config.kcfg/kscreenlockersettings.kcfg`).
+
+## Busy cursor (`[cursorset] busy`)
+`cursorset._write_busy()`: with ring/dots/pulse, `wait` and `progress` get `SPIN_FRAMES` new SVG frames
+(`busy_frames()`: outline-colored disc + accent drawing; progress = the base's `default` arrow recolored + a small
+spinner) and Xcursors rendered from them; aliases (watch, left_ptr_watch…) keep pointing at them.
 
 ## Boot splash (`[boot_splash] generate = true`, opt-in)
 `generators/bootsplash.py` → `build/<Slug>/boot/kdec-<slug>/` = Plymouth `script` theme (`.plymouth`, `.script`, PNGs

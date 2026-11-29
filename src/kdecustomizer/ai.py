@@ -87,16 +87,21 @@ color scheme, Plasma style, Konsole scheme, global theme package, panel layout a
 - `[cursorset] generate = true` builds a cursor theme in the palette by recoloring `base` (an installed
   cursor theme with SVG cursors: "breeze_cursors" or "Breeze_Light"; `cursors` is then ignored). `fill` =
   the pointer body: "background" (classic: dark body on dark themes, light on light), "foreground"
-  (inverted, high visibility) or "accent" (colorful). Outline, spinner and badges follow the palette.
+  (inverted, high visibility) or "accent" (colorful). `busy` = the busy spinner: "base" (the base's, in your colors)
+  | "ring" | "dots" | "pulse". Outline, spinner and badges follow the palette.
 - `[login_screen] generate = true` puts the theme (colors, Plasma style, icons, cursors, fonts) on the
   login screen (Plasma Login Manager or SDDM); `background` wallpaper (the theme's; palette color without
   one) | color, `clock` true/false, `sddm_theme` generated (default: our own SDDM login screen in the
   palette) | breeze (SDDM's Breeze theme recolored). Installing it asks for the admin password, so
   only enable it when asked.
+- `[lock_screen] generate = true` sets the lock screen: `background` wallpaper | animated (needs
+  `[live_wallpaper]`) | color, `clock`, `media_controls`, `timeout` minutes idle before locking (0 = never),
+  `grace` seconds, `on_resume`. Only when asked about the lock screen.
 - `[boot_splash] generate = true` makes a Plymouth boot splash (theme name + accent progress bar, also the
   disk-unlock password prompt), `background` gradient | solid, `text` ("" = the theme name). Installing asks for
   the admin password and rebuilds the initramfs, so only enable it when asked.
-- `[apps]` kitty / alacritty / wezterm / ghostty / vscode / firefox / thunderbird / kate (all true by default): matching
+- `[apps]` kitty / alacritty / wezterm / ghostty / vscode / firefox / thunderbird / kate / neovim / helix /
+  jetbrains (all true by default): matching
   terminal, editor, browser and mail themes from the same colors, applied only where the app is installed.
   Leave them unless asked.
 - `[sounds] generate = true` makes a sound theme (login/logout, notifications, warnings, errors, devices, battery,

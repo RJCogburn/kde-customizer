@@ -111,8 +111,10 @@ class CursorSet:
     generate: bool = False            # build a cursor theme in the palette; overrides `cursors`
     base: str = "breeze_cursors"      # installed cursor theme with SVG cursors to recolor and inherit from
     fill: str = "background"          # cursor body color: background | foreground | accent (outline contrasts)
+    busy: str = "base"                # busy spinner (wait/progress): base (the base's, recolored) | ring | dots | pulse
 
     FILLS = ("background", "foreground", "accent")
+    BUSY = ("base", "ring", "dots", "pulse")
 
 
 @dataclass
@@ -127,6 +129,9 @@ class Apps:
     firefox: bool = True              # Firefox / LibreWolf: userChrome.css import (restart the browser to see it)
     thunderbird: bool = True          # Thunderbird: userChrome.css import
     kate: bool = True                 # Kate / KWrite / KDevelop: editor color theme (KSyntaxHighlighting)
+    neovim: bool = True               # Neovim: a colorscheme (pick it with :colorscheme <slug>)
+    helix: bool = True                # Helix: a theme, set in config.toml
+    jetbrains: bool = True            # JetBrains IDEs: an editor color scheme (pick it in Settings › Color Scheme)
 
 
 @dataclass
@@ -187,6 +192,21 @@ class LiveWallpaper:
     pause: bool = True                # stand still while a window is maximized or fullscreen (saves power)
 
     STYLES = ("aurora", "particles", "grid", "waves")
+
+
+@dataclass
+class LockScreen:
+    """The screen locker: background, clock, media controls, when it locks."""
+
+    generate: bool = False            # set the lock screen as below (off = leave it as it is)
+    background: str = "wallpaper"     # wallpaper (the theme's) | animated (the [live_wallpaper]) | color
+    clock: bool = True                # always show the clock
+    media_controls: bool = True       # show what's playing, with controls
+    timeout: int = 5                  # minutes idle before it locks; 0 = never by itself
+    grace: int = 5                    # seconds after locking that unlock without the password
+    on_resume: bool = True            # lock when waking from sleep
+
+    BACKGROUNDS = ("wallpaper", "animated", "color")
 
 
 @dataclass
@@ -252,6 +272,7 @@ class Theme:
     splash: str = "org.kde.Breeze"    # installed splash (ignored if splash_screen.generate)
     splash_screen: SplashScreen = field(default_factory=SplashScreen)
     login_screen: LoginScreen = field(default_factory=LoginScreen)
+    lock_screen: LockScreen = field(default_factory=LockScreen)
     gtk: Gtk = field(default_factory=Gtk)
     boot_splash: BootSplash = field(default_factory=BootSplash)
     sounds: Sounds = field(default_factory=Sounds)
@@ -363,6 +384,7 @@ def from_dict(data: dict[str, Any]) -> Theme:
         "widgets": lambda d: _build(Widgets, d),
         "splash_screen": lambda d: _build(SplashScreen, d),
         "login_screen": lambda d: _build(LoginScreen, d),
+        "lock_screen": lambda d: _build(LockScreen, d),
         "gtk": lambda d: _build(Gtk, d),
         "boot_splash": lambda d: _build(BootSplash, d),
         "apps": lambda d: _build(Apps, d),
@@ -391,6 +413,15 @@ def from_dict(data: dict[str, Any]) -> Theme:
         raise ValueError(f"[login_screen] sddm_theme must be one of {', '.join(LoginScreen.SDDM_THEMES)}")
     if theme.iconset.app_icons not in IconSet.APP_ICONS:
         raise ValueError(f"[iconset] app_icons must be one of {', '.join(IconSet.APP_ICONS)}")
+    if theme.cursorset.busy not in CursorSet.BUSY:
+        raise ValueError(f"[cursorset] busy must be one of {', '.join(CursorSet.BUSY)}")
+    ls = theme.lock_screen
+    if ls.background not in LockScreen.BACKGROUNDS:
+        raise ValueError(f"[lock_screen] background must be one of {', '.join(LockScreen.BACKGROUNDS)}")
+    if not 0 <= ls.timeout <= 600:
+        raise ValueError(f"[lock_screen] timeout must be 0..600 minutes, got {ls.timeout}")
+    if not 0 <= ls.grace <= 300:
+        raise ValueError(f"[lock_screen] grace must be 0..300 seconds, got {ls.grace}")
     if theme.cursorset.fill not in CursorSet.FILLS:
         raise ValueError(f"[cursorset] fill must be one of {', '.join(CursorSet.FILLS)}")
     so = theme.sounds
@@ -491,7 +522,7 @@ def dumps(theme: Theme) -> str:
         else:
             out.append(f"{_key(k)} = {_val(v)}")
     for name in ("palette", "plasma", "iconset", "cursorset", "widgets", "decoration", "splash_screen", "login_screen",
-                 "boot_splash", "sounds", "animations", "live_wallpaper", "gtk", "apps", "light_dark",
+                 "lock_screen", "boot_splash", "sounds", "animations", "live_wallpaper", "gtk", "apps", "light_dark",
                  "fonts"):
         out.append(f"\n[{name}]")
         out += [f"{_key(k)} = {_val(v)}" for k, v in tables[name].items()]
