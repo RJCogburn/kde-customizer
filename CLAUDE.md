@@ -228,7 +228,9 @@ fake `breeze_cursors` base (`cursor_base`). An autouse guard puts do-nothing sta
 systemctl, code, flatpak, xdg-open… first on PATH: a script that runs by mistake can't reach the session or root.
 Never let a test run install.sh through an unpatched code path. GUI tests run offscreen (skip without PySide6); login-script tests use the
 `KDEC_LOGIN_*` hooks (skip without kwriteconfig6); AI tests use a local fake OpenAI server, never a real provider.
-CI's `test` job runs the suite in an Arch container and gates releases. Add a test with every generator/feature change.
+CI's `test` job runs the suite in an Arch container and gates releases. `.github/workflows/ci.yml` runs the same suite on
+every push to main and every PR, then builds every example and starter and `bash -n`s each generated script (any base
+theme a starter needs must be installed there, e.g. `breeze-icons`). Add a test with every generator/feature change.
 
 ## Commands
 ```
