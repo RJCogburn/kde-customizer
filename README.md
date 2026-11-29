@@ -1,5 +1,11 @@
 # KDE Customizer
 
+[![Release](https://img.shields.io/github/v/release/RJCogburn/kde-customizer)](https://github.com/RJCogburn/kde-customizer/releases/latest)
+[![CI](https://github.com/RJCogburn/kde-customizer/actions/workflows/ci.yml/badge.svg)](https://github.com/RJCogburn/kde-customizer/actions/workflows/ci.yml)
+[![Downloads](https://img.shields.io/github/downloads/RJCogburn/kde-customizer/total)](https://github.com/RJCogburn/kde-customizer/releases)
+[![License: GPL v3](https://img.shields.io/github/license/RJCogburn/kde-customizer)](LICENSE)
+[![Plasma 6](https://img.shields.io/badge/KDE%20Plasma-6-1d99f3?logo=kde)](https://kde.org/plasma-desktop/)
+
 Build complete KDE Plasma 6 themes from one small TOML file, preview them live, and install them with one
 click. You can also describe a theme in plain words and let an AI design it.
 
@@ -313,6 +319,11 @@ widgets = ["org.kde.plasma.kickoff", "org.kde.plasma.icontasks", "org.kde.plasma
 
 See [`examples/midnight.toml`](examples/midnight.toml) for a complete spec, or run `kdec ai-guide` for
 every key.
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Questions and
+theme showcases go in [Discussions](https://github.com/RJCogburn/kde-customizer/discussions).
 
 ## License
 
