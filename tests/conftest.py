@@ -39,7 +39,7 @@ def isolated_home(tmp_path, monkeypatch):
 GUARDED = ["pkexec", "sudo", "plasma-apply-lookandfeel", "plasma-apply-colorscheme", "plasma-apply-desktoptheme",
            "plasma-apply-cursortheme", "plasma-apply-wallpaperimage", "plasma-changeicons", "qdbus6", "qdbus",
            "dbus-send", "kquitapp6", "plasmashell", "systemctl", "code", "codium", "code-oss", "flatpak",
-           "plymouth-set-default-theme", "xdg-open"]
+           "plymouth-set-default-theme", "xdg-open", "pw-play", "paplay", "aplay", "canberra-gtk-play"]
 
 
 def _guard_path(tmp_path: Path, monkeypatch) -> None:

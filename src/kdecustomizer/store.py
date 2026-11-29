@@ -63,8 +63,16 @@ def export(theme: Theme, dest_dir: str | Path, build_root: str | Path = "build")
         bdir = next((d for d in (out / "boot").iterdir() if d.is_dir()), None)
         if bdir:
             add("boot", _pack(bdir, dest / f"{slug}-plymouth.tar.gz"), "Plymouth Themes", "the boot splash")
-    if theme.wallpaper and (out / "wallpapers").is_dir():
-        wp = next((out / "wallpapers").iterdir())
+    from .generators import kwineffect, livewallpaper
+    if (out / "kwin-effect" / kwineffect.ID).is_dir():
+        add("effect", _pack(out / "kwin-effect" / kwineffect.ID, dest / f"{slug}-kwin-effect.tar.gz"),
+            "KWin Effects Plasma 6", "the window open/close animation")
+    if (out / "plasma-wallpaper" / livewallpaper.ID).is_dir():
+        add("live-wallpaper", _pack(out / "plasma-wallpaper" / livewallpaper.ID,
+                                    dest / f"{slug}-animated-wallpaper.tar.gz"),
+            "Plasma Wallpaper Plugin6", "the animated wallpaper (a wallpaper plugin in the theme's colors)")
+    if theme.wallpaper and (out / "wallpapers" / Path(theme.wallpaper).name).is_file():
+        wp = out / "wallpapers" / Path(theme.wallpaper).name
         add("wallpaper", Path(shutil.copy2(wp, dest / f"{slug}-wallpaper{wp.suffix}")), "Wallpapers",
             "the wallpaper")
     add("complete", builder.export(theme, dest / f"{slug}-complete.tar.gz", build_root),

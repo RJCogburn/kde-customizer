@@ -3,7 +3,7 @@
 
 Look-and-Feel only covers colors, icons, cursors, Plasma style, window decoration and splash, so a user systemd
 path unit (kdec-follow.path, watching kdeglobals) runs follow.sh, which puts the matching variant's GTK 4,
-kitty, Ghostty, Alacritty and Konsole colors in place. Per-variant files: $DATA/kde-customizer/follow/<LnF id>/.
+kitty, Ghostty, Alacritty, Kate and Konsole colors in place. Per-variant files: $DATA/kde-customizer/follow/<LnF id>/.
 """
 from __future__ import annotations
 
@@ -31,6 +31,12 @@ put "$V/alacritty.toml" "$CONF/alacritty/kde-customizer.toml" || true   # Alacri
 if [[ -f "$V/ghostty" ]]; then
   for GC in "$CONF/ghostty/config" "$CONF/ghostty/config.ghostty"; do
     [[ -f "$GC" ]] && sed -i "/^# BEGIN_KDEC_THEME/,/^# END_KDEC_THEME/s/^theme = .*/theme = $(cat "$V/ghostty")/" "$GC"
+  done
+fi
+if [[ -f "$V/kate" ]]; then
+  K="$(cat "$V/kate")"
+  for rc in katerc kwriterc kdeveloprc; do
+    [[ -f "$CONF/$rc" ]] && kwriteconfig6 --file "$rc" --group 'KTextEditor Renderer' --key 'Color Theme' "$K"
   done
 fi
 if [[ -f "$V/konsole" ]]; then

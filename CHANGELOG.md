@@ -5,6 +5,25 @@ What changed in each release of KDE Customizer. Downloads for every version are 
 
 ## Unreleased
 
+- **System sounds**: a theme can bring its own sound theme, synthesized to fit the palette (login and logout,
+  notifications, warnings, errors, devices, battery, trash, screenshots) in a soft, crisp, retro or ambient voice;
+  or use your own sound files, or pick an installed sound theme. Listen to each one in the new **Effects** section.
+- **Window animations**: windows can pop, slide, zoom or glitch open and closed, and you can choose the minimize
+  and desktop-switch effects, wobbly windows and how long every animation takes. The Effects section plays a
+  preview.
+- **Animated wallpaper**: drifting aurora clouds, rising particles, a scanning grid or rolling waves in the theme's
+  colors. It follows light/dark switching and stands still while a window is maximized.
+- **Kate, KWrite and KDevelop** get a matching editor color theme.
+- **Neovim, Helix and JetBrains IDEs** get matching editor themes too (where installed).
+- **Lock screen**: its background (the theme's picture, the animated wallpaper or the palette color), clock, media
+  controls, and when the screen locks.
+- **Busy cursor**: generated cursors can have a new spinner in your colors (a turning ring, orbiting dots or
+  spreading rings) instead of the base theme's.
+- With light and dark versions, the wallpaper can have a second picture for the other version.
+- Apply can leave sounds, animations, editors and the lock screen alone this time (`--no-sounds`,
+  `--no-animations`, `--no-editors`, `--no-lock`),
+  and Undo Apply puts them back.
+
 ## 0.1.29 — 2026-11-28
 
 - **A login screen of its own for SDDM**: with SDDM, the login screen is now built from your palette (clock,

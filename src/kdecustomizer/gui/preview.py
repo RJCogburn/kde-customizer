@@ -268,7 +268,10 @@ class Preview(QWidget):
         return _q(self.s[section][key], alpha)
 
     def _wallpaper(self, p: QPainter) -> None:
-        """The wallpaper, or a gradient in the palette when there is none."""
+        """The wallpaper, or a gradient in the palette when there is none; a still of the animated one."""
+        if self.theme.live_wallpaper.generate:
+            self._live_still(p)
+            return
         if not self._wp.isNull():
             p.drawPixmap(0, 0, self._wp)            # already W x H (see _wallpaper_pixmap)
             return
@@ -278,6 +281,89 @@ class Preview(QWidget):
         g.setColorAt(0.55, _q(pal.surface))
         g.setColorAt(1, QColor(_q(pal.accent)).darker(160) if self.theme.dark else _q(pal.accent).lighter(150))
         p.fillRect(QRectF(0, 0, W, H), g)
+
+    def _live_still(self, p: QPainter) -> None:
+        """One frame of [live_wallpaper] (the same shapes and colors as generators/livewallpaper.py's Scene.qml:
+        window background, highlight, positive text and link colors)."""
+        import math
+        from PySide6.QtGui import QRadialGradient
+        win, view = self.s["Colors:Window"], self.s["Colors:View"]
+        bg = _q(win["BackgroundNormal"])
+        acc = _q(self.s["Colors:Selection"]["BackgroundNormal"])
+        second, third = _q(view["ForegroundPositive"]), _q(view["ForegroundLink"])
+        dark = self.theme.dark
+        g = QLinearGradient(0, 0, 0, H)
+        g.setColorAt(0, bg.lighter(118) if dark else bg)
+        g.setColorAt(1, bg.darker(135) if dark else bg.darker(106))
+        p.fillRect(QRectF(0, 0, W, H), g)
+        style = self.theme.live_wallpaper.style
+
+        def tint(c: QColor, a: float) -> QColor:
+            c = QColor(c)
+            c.setAlphaF(a)
+            return c
+        if style == "aurora":
+            p.save()
+            p.setOpacity(0.38 if dark else 0.26)
+            for i, c in enumerate([acc, second, third, acc]):
+                r = max(W, H) * (0.42 + 0.08 * (i % 2))
+                cx = W * (0.15 + 0.7 * ((i * 0.37) % 1)) + math.sin(i) * W * 0.12
+                cy = H * (0.2 + 0.5 * ((i * 0.61) % 1)) + math.cos(i * 2) * H * 0.10
+                rg = QRadialGradient(QPointF(cx, cy), r)
+                rg.setColorAt(0, c)
+                rg.setColorAt(0.55, tint(c, 0.35))
+                rg.setColorAt(1, tint(c, 0))
+                p.fillRect(QRectF(0, 0, W, H), rg)
+            p.restore()
+        elif style == "particles":
+            p.setPen(Qt.NoPen)
+            for i in range(40):
+                def rnd(k):
+                    v = math.sin((i + 1) * 12.9898 + k * 78.233) * 43758.5453
+                    return v - math.floor(v)
+                c, size, ph = [acc, second, third][i % 3], 4 + rnd(1) * 10, rnd(4)
+                x, y = rnd(2) * W, H + 40 - ph * (H + 80)
+                a = math.sin(ph * math.pi) * (0.35 + rnd(3) * 0.5)
+                for ring in range(4):
+                    p.setBrush(tint(c, (0.05 + ring * 0.03) * a))
+                    d = size * 4 * (1 - ring * 0.2)
+                    p.drawEllipse(QPointF(x, y), d / 2, d / 2)
+                p.setBrush(tint(c, a))
+                p.drawEllipse(QPointF(x, y), size / 2, size / 2)
+        elif style == "grid":
+            cell = max(48.0, H / 14)
+            p.setPen(QPen(tint(acc, 0.10), 1))
+            x = 0.0
+            while x <= W:
+                p.drawLine(QPointF(x, 0), QPointF(x, H))
+                x += cell
+            y = 0.0
+            while y <= H:
+                p.drawLine(QPointF(0, y), QPointF(W, y))
+                y += cell
+            top, h = H * 0.3, H * 0.22
+            sg = QLinearGradient(0, top, 0, top + h)
+            sg.setColorAt(0, tint(acc, 0))
+            sg.setColorAt(0.92, tint(acc, 0.16))
+            sg.setColorAt(1, tint(acc, 0.45))
+            p.fillRect(QRectF(0, top, W, h), sg)
+        elif style == "waves":
+            p.setPen(Qt.NoPen)
+            for i, c in enumerate([third, acc, second]):
+                period, amp, base = W / (1 + i * 0.5), H * (0.05 + 0.025 * i), H * (0.58 + 0.11 * i)
+                path = QPainterPath(QPointF(0, base))
+                for xs in range(0, W + 25, 24):
+                    path.lineTo(xs, base + math.sin(xs / period * 2 * math.pi) * amp)
+                path.lineTo(W, H)
+                path.lineTo(0, H)
+                path.closeSubpath()
+                wg = QLinearGradient(0, base - amp, 0, H)
+                wg.setColorAt(0, tint(c, 0.9))
+                wg.setColorAt(1, tint(c, 0.15))
+                p.save()
+                p.setOpacity(0.30 + 0.12 * i)
+                p.fillPath(path, wg)
+                p.restore()
 
     def _panel_rect(self, panel: Panel) -> tuple[QRectF, bool]:
         """Where a panel sits on the canvas (and whether it's vertical)."""

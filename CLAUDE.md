@@ -84,6 +84,60 @@ removed when off); Alacritty's importing file overrides imports, so its `[colors
 (one-time `.kdec-backup`), our file goes first in `general.import`; turning it off restores the file byte-for-byte.
 VS Code settings.json is never edited (JSONC). Check a vsix with `code --extensions-dir <tmp> --install-extension`.
 
+## Sounds (`[sounds]`)
+`soundset.py` → `build/<Slug>/sounds/<Slug>-Sounds/` (`index.theme` + `stereo/<event>.wav`, `Inherits=ocean,
+freedesktop`), installed to `$DATA/sounds/`, chosen by kdeglobals `[Sounds] Theme` (KNotification → libcanberra).
+`EVENTS` = event → (purpose, score of (semitone, start, length, velocity) or "n" = noise burst); voices in `_VOICES`
+(soft bell, crisp mallet, retro odd harmonics, ambient detuned pad); root note from the accent hue, dark themes
+swap thirds for fourths. Pure Python (sine by rotation), 32 kHz mono, cached in `~/.cache/kde-customizer/sounds/`
+(key = parameters + `VERSION`: bump it when the synthesis changes). `custom_dir` = own `<event>.oga|ogg|wav`;
+`theme` = an installed one when not generating. GUI: Effects › System sounds (Listen plays via pw-play/paplay/
+aplay — tests stub those).
+
+## Window animations (`[animations] generate = true`)
+`generators/kwineffect.py`: our open/close styles (pop/slide/zoom/glitch) are one JS KWin effect, id
+`kdecustomizer` (copied from KWin's own `/usr/share/kwin/effects/scale/`, exclusive category
+`toplevel-open-close-animation`) → `$DATA/kwin/effects/kdecustomizer/`. `settings()` = kwinrc `[Plugins]
+<id>Enabled` for every effect we choose between (scale/glide/fade/ours, squash/magiclamp, slide/fadedesktop,
+wobblywindows) + kdeglobals AnimationDurationFactor (`length`). `reload_lines()` = bash that loads/unloads each
+effect via `org.kde.kwin.Effects` (ours unloaded first, so new JS runs); restore.sh runs it too. Check for real:
+nested `dbus-run-session -- kwin_wayland --virtual` with temp XDG dirs (XDG_RUNTIME_DIR must be short: the
+socket path limit is 108 bytes), `loadEffect`, open a window, `spectacle -b -n -f -o` mid-animation.
+
+## Animated wallpaper (`[live_wallpaper] generate = true`)
+`generators/livewallpaper.py`: Plasma/Wallpaper KPackage `org.kdecustomizer.live` → `$DATA/plasma/wallpapers/`,
+switched on with plasmashell evaluateScript (via org.kde.color first, so a changed package reloads); themes without
+it switch desktops still on it back to org.kde.image. `main.qml` = WallpaperItem: colors from Kirigami.Theme (follows
+light/dark), TaskManager.TasksModel pauses under maximized/fullscreen windows. `Scene.qml` = plain QtQuick +
+Shapes (no shaders, no QtQuick.Particles: it renders nothing without a GPU) — test it offscreen with QQuickView.
+The editor preview paints a still of the same shapes (`Preview._live_still`). Restore points record the wallpaper
+plugin (`plugin|image`). `[light_dark] wallpaper` = picture for the opposite version: one package with `images/` +
+`images_dark/` (Plasma picks by the color scheme), bundled as `wallpapers/opposite-<name>`.
+
+## Kate / KWrite / KDevelop (`[apps] kate`)
+`apps.kate()` = KSyntaxHighlighting theme JSON → `$DATA/org.kde.syntax-highlighting/themes/<Slug>.theme`; install.sh
+sets `[KTextEditor Renderer] Color Theme` + `Auto Color Theme Selection=false` in katerc/kwriterc/kdeveloprc (only
+for installed editors); follow.sh switches it with light/dark. Check with `ksyntaxhighlighter6 --list-themes` and
+`-t <Name> -f html` (needs `/usr/share` in XDG_DATA_DIRS for the syntax files).
+Neovim (`apps.neovim()` → `$CONF/nvim/colors/<slug>.lua`, init.lua untouched), Helix (`apps.helix()` → `themes/
+<slug>.toml`; `HELIX_AWK` replaces/adds the top-level `theme =` line in config.toml, which restore points keep),
+JetBrains (`apps.jetbrains()` = `.icls`, copied into every `$CONF/JetBrains/*/colors/` and Android Studio's). Test
+the Lua with plain `lua` + a stub `vim` table (no nvim needed).
+`build.part_settings()` = config keys of the skippable parts (sounds, lock, animations, editors); `restore.keys()`
+adds them. `_kwrite()` expands values starting with `$DATA/` at install time.
+
+## Lock screen (`[lock_screen] generate = true`)
+`build.lock_settings()` → kscreenlockerrc: `[Daemon]` Autolock/Timeout/LockGrace/LockOnResume, `[Greeter]
+WallpaperPlugin` (org.kde.image with Image = the theme's wallpaper package `$DATA/wallpapers/<Slug>`, our
+org.kdecustomizer.live, or org.kde.color with `Color=r,g,b`; falls back image → color when missing), `[Greeter][LnF]
+[General]` alwaysShowClock/showMediaControls (schema: `/usr/share/plasma/shells/org.kde.plasma.desktop/contents/
+lockscreen/config.xml`, `/usr/share/config.kcfg/kscreenlockersettings.kcfg`).
+
+## Busy cursor (`[cursorset] busy`)
+`cursorset._write_busy()`: with ring/dots/pulse, `wait` and `progress` get `SPIN_FRAMES` new SVG frames
+(`busy_frames()`: outline-colored disc + accent drawing; progress = the base's `default` arrow recolored + a small
+spinner) and Xcursors rendered from them; aliases (watch, left_ptr_watch…) keep pointing at them.
+
 ## Boot splash (`[boot_splash] generate = true`, opt-in)
 `generators/bootsplash.py` → `build/<Slug>/boot/kdec-<slug>/` = Plymouth `script` theme (`.plymouth`, `.script`, PNGs
 written with zlib — the script plugin loads PNG only) + `boot/apply.sh` (root: copies to
@@ -123,7 +177,7 @@ gray background — the wallpaper is a separate process) and screenshot it.
 ## GUI
 Window = `gui/app.py` `Main`: only the frame (toolbar, Output dock, start page <-> editor). Its work is in mixins that
 share `self` (state like `self.theme`, `self.text`, `self.colors` is created in `Main.__init__`):
-`gui/pages/{theme,colors,desktop,panels,fonts,tweaks}.py` build one section each (`pages/__init__.FormHelpers` =
+`gui/pages/{theme,colors,desktop,panels,fonts,motion,tweaks}.py` build one section each (`pages/__init__.FormHelpers` =
 `_form_page`/`_group`/`_line`), `gui/editing.py` = form <-> Theme, reactions to edits, preview/compare/icon preview,
 undo, autosave; `gui/files.py` = new/open/save/shared themes/drops; `gui/desktop_actions.py` = build, export, Apply,
 Undo Apply, installed themes, setup check, update notice; `gui/fields.py` = ColorField, FontField, TWEAK_PRESETS,
@@ -132,6 +186,7 @@ Mixins import relative to their folder (`pages/` modules use `from ... import sp
 `build._write_install_script` = one helper per install.sh step (`_header_lines`, `_copy_lines`, `_apply_lines`,
 `_settings_lines`, + the GTK/terminal/browser/VS Code/variant/follow/system ones); check a refactor by diffing the
 install.sh of every example/starter before and after.
+`gui/pages/motion.py` = the Effects section (sounds, animations with `AnimationPreview`, animated wallpaper).
 `gui/app.py` = editor sections (left; `gui/sections.py` = sidebar list + stack with QTabWidget's API, so
 `self.tabs` still has addTab/tabText/setCurrentIndex) + `gui/preview.py` live preview (right) + `gui/ai_panel.py` on top.
 "Compare with my desktop" (`gui/compare.py`): `snapshot.take()` once, both sides rendered by offscreen Previews

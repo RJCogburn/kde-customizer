@@ -126,6 +126,101 @@ def preview_svg(theme: Theme, name: str = "default") -> tuple[str, dict] | None:
     return (recolor_svg(text, colors(theme)) if gen else text), frame
 
 
+# --- busy spinners ([cursorset] busy) -------------------------------------------
+
+SPIN_FRAMES = 24          # one turn
+SPIN_DELAY = 40           # ms per frame
+
+
+def _spinner(style: str, c: dict[str, str], i: int, n: int = SPIN_FRAMES) -> str:
+    """The inner part of frame i of a spinner centered at (16, 16) on a 32 px canvas: an outline-colored disc
+    (like Breeze's) with the accent drawing on it."""
+    import math
+    t = i / n
+    acc, acc2, disc = c["accent"], c["accent2"], c["outline"]
+    out = ['<circle cx="16" cy="16.5" r="11" fill="#000" opacity=".22" filter="url(#kdecblur)"/>',
+           f'<circle cx="16" cy="16" r="11" fill="{disc}"/>']
+    if style == "ring":
+        out.append(f'<circle cx="16" cy="16" r="7" fill="none" stroke="{acc2}" stroke-opacity=".35" '
+                   'stroke-width="2.6"/>')
+        a0 = t * 360
+        x0, y0 = 16 + 7 * math.cos(math.radians(a0)), 16 + 7 * math.sin(math.radians(a0))
+        x1, y1 = 16 + 7 * math.cos(math.radians(a0 + 250)), 16 + 7 * math.sin(math.radians(a0 + 250))
+        out.append(f'<path d="M{x0:.3f} {y0:.3f}A7 7 0 1 1 {x1:.3f} {y1:.3f}" fill="none" stroke="{acc}" '
+                   'stroke-width="2.6" stroke-linecap="round"/>')
+    elif style == "dots":
+        for k in range(8):
+            a = math.radians(k * 45 + t * 360)
+            fade = ((k / 8) - t) % 1          # the leading dot is brightest, the rest trail off
+            out.append(f'<circle cx="{16 + 6.8 * math.cos(a):.3f}" cy="{16 + 6.8 * math.sin(a):.3f}" '
+                       f'r="{1.1 + 1.0 * fade:.3f}" fill="{acc}" opacity="{0.25 + 0.75 * fade:.3f}"/>')
+    else:   # pulse: a ring growing and fading out, a steady dot in the middle
+        r = 2.5 + 6.5 * t
+        out.append(f'<circle cx="16" cy="16" r="{r:.3f}" fill="none" stroke="{acc}" stroke-width="2" '
+                   f'opacity="{1 - t:.3f}"/>')
+        r2 = 2.5 + 6.5 * ((t + 0.5) % 1)
+        out.append(f'<circle cx="16" cy="16" r="{r2:.3f}" fill="none" stroke="{acc2}" stroke-width="1.6" '
+                   f'opacity="{(1 - (t + 0.5) % 1) * 0.7:.3f}"/>')
+        out.append(f'<circle cx="16" cy="16" r="2.6" fill="{acc}"/>')
+    return "".join(out)
+
+
+_BLUR = '<defs><filter id="kdecblur" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation=".7"/></filter></defs>'
+
+
+def busy_frames(theme: Theme, arrow_svg: str | None = None) -> list[str]:
+    """SVG frames of the busy spinner: alone (`wait`), or small at the lower right of the arrow (`progress`)."""
+    c = colors(theme)
+    style = theme.cursorset.busy
+    out = []
+    for i in range(SPIN_FRAMES):
+        spin = _spinner(style, c, i)
+        if arrow_svg is None:
+            out.append(f'<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32">{_BLUR}{spin}</svg>')
+        else:
+            m = _SVG_TAG.search(arrow_svg)
+            end = arrow_svg.rindex("</svg>")
+            body = arrow_svg[m.end():end]
+            w, h = _svg_size(arrow_svg)
+            k = min(w, h) / 32
+            out.append(f"{arrow_svg[:m.end()]}{_BLUR}{body}"
+                       f'<g transform="scale({k:.4f}) translate(13 13) scale(.56)">{spin}</g></svg>')
+    return out
+
+
+def _write_busy(theme: Theme, base: Path, out: Path, render) -> None:
+    """Replace `wait` and `progress` with our spinner (arrow from the base's `default`, recolored)."""
+    sc = out / "cursors_scalable"
+    arrow_dir = base / "cursors_scalable" / "default"
+    arrow_meta = json.loads((arrow_dir / "metadata.json").read_text())[0] if (arrow_dir / "metadata.json").is_file() \
+        else None
+    for name in ("wait", "progress"):
+        d = sc / name
+        if not d.is_dir() or d.is_symlink():
+            continue
+        if name == "progress":
+            if not arrow_meta:
+                continue
+            arrow = recolor_svg((arrow_dir / arrow_meta["filename"]).read_text(), colors(theme))
+            frames = busy_frames(theme, arrow)
+            hx, hy, nominal = arrow_meta["hotspot_x"], arrow_meta["hotspot_y"], arrow_meta["nominal_size"]
+        else:
+            frames = busy_frames(theme)
+            hx, hy, nominal = 16, 16, 24
+        for f in d.iterdir():
+            f.unlink()
+        meta, svgs = [], {}
+        for i, svg in enumerate(frames, 1):
+            fname = f"{name}-{i:02d}.svg"
+            (d / fname).write_text(svg)
+            svgs[fname] = svg
+            meta.append({"filename": fname, "delay": SPIN_DELAY, "hotspot_x": hx, "hotspot_y": hy,
+                         "nominal_size": nominal})
+        (d / "metadata.json").write_text(json.dumps(meta, indent=4) + "\n")
+        if render:
+            (out / "cursors" / name).write_bytes(xcursor(meta, svgs, render))
+
+
 # --- Xcursor ------------------------------------------------------------------
 
 def _renderer():
@@ -230,6 +325,9 @@ def build(theme: Theme, out_root: Path) -> Path:
             (out / "cursors" / entry.name).write_bytes(xcursor(frames, svgs, render))
         elif (base / "cursors" / entry.name).is_file():
             shutil.copy2(base / "cursors" / entry.name, out / "cursors" / entry.name)
+
+    if theme.cursorset.busy != "base":
+        _write_busy(theme, base, out, render)
 
     # drop dangling links (an alias whose target the base only ships in one of the two forms)
     for sub in ("cursors", "cursors_scalable"):

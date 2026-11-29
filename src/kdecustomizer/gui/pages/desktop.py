@@ -32,6 +32,7 @@ class DesktopPage(FormHelpers):
         self._desktop_splash(v)
         self._desktop_boot_splash(v)
         self._desktop_login_screen(v)
+        self._desktop_lock_screen(v)
         self._desktop_decoration(v)
         v.addStretch()
         return scroll(page)
@@ -53,6 +54,17 @@ class DesktopPage(FormHelpers):
         row.addWidget(browse)
         row.addWidget(self.wp_make)
         f.addRow("Image", row)
+        row = QHBoxLayout()
+        self.text_opposite = QLineEdit(placeholderText="the same image")
+        self.text_opposite.setToolTip("With light and dark versions (Look, below): the picture shown while the "
+                                      "opposite version is on")
+        self.text_opposite.textChanged.connect(self.changed)
+        browse = QPushButton(QIcon.fromTheme("document-open"), "")
+        browse.setToolTip("Choose image…")
+        browse.clicked.connect(lambda: self.pick_wallpaper(self.text_opposite))
+        row.addWidget(self.text_opposite)
+        row.addWidget(browse)
+        f.addRow("Light/dark other", row)
 
     def _desktop_plasma_style(self, v) -> None:
         """Desktop › Plasma style."""
@@ -127,6 +139,7 @@ class DesktopPage(FormHelpers):
                                    "the two at sunrise and sunset (Night Light's schedule). GTK apps, terminals "
                                    "and Konsole follow; apps use the fallback style instead of Kvantum.")
         self.light_dark.toggled.connect(self.changed)
+        self.light_dark.toggled.connect(lambda on: self.text_opposite.setEnabled(on))
         f.addRow(self.light_dark)
 
     def _desktop_other_apps(self, v) -> None:
@@ -147,6 +160,12 @@ class DesktopPage(FormHelpers):
             ("firefox", "Firefox / LibreWolf", "Toolbar, tabs, address bar and menus via each profile's "
                                                "userChrome.css; restart the browser to see it"),
             ("thunderbird", "Thunderbird", "Via each profile's userChrome.css; restart Thunderbird to see it"),
+            ("kate", "Kate / KWrite / KDevelop", "An editor color theme, chosen in each one's settings; restart "
+                                                 "them to see it"),
+            ("neovim", "Neovim", "A colorscheme in ~/.config/nvim/colors; use it with :colorscheme"),
+            ("helix", "Helix", "A theme, set in ~/.config/helix/config.toml"),
+            ("jetbrains", "JetBrains IDEs", "An editor color scheme for each IDE; pick it in Settings › Editor › "
+                                            "Color Scheme"),
         ]:
             c = QCheckBox(label)
             c.setToolTip(tip)
@@ -171,6 +190,12 @@ class DesktopPage(FormHelpers):
         self.c_fill.setToolTip("Pointer body color; the outline takes the contrasting palette color")
         self.c_fill.currentTextChanged.connect(self.changed)
         f.addRow("Body", self.c_fill)
+        self.c_busy = QComboBox()
+        self.c_busy.addItems(list(spec.CursorSet.BUSY))
+        self.c_busy.setToolTip("The busy cursor's animation: base = the base theme's spinner in your colors · "
+                               "ring = a turning arc · dots = orbiting dots · pulse = rings spreading out")
+        self.c_busy.currentTextChanged.connect(self.changed)
+        f.addRow("Busy spinner", self.c_busy)
 
     def _desktop_splash(self, v) -> None:
         """Desktop › Splash screen."""
@@ -235,6 +260,40 @@ class DesktopPage(FormHelpers):
         self.l_sddm.currentTextChanged.connect(self.changed)
         f.addRow("SDDM theme", self.l_sddm)
 
+    def _desktop_lock_screen(self, v) -> None:
+        """Desktop › Lock screen."""
+        f = self._group("Lock screen", v)
+        self.lk_generate = QCheckBox("Set the lock screen")
+        self.lk_generate.setToolTip("Its background, clock and media controls, and when the screen locks "
+                                    "(off = left as it is)")
+        self.lk_generate.toggled.connect(self.changed)
+        self.lk_generate.toggled.connect(self._lock_generate_toggled)
+        f.addRow(self.lk_generate)
+        self.lk_background = QComboBox()
+        self.lk_background.addItems(list(spec.LockScreen.BACKGROUNDS))
+        self.lk_background.setToolTip("wallpaper = the theme's picture · animated = the animated wallpaper (Effects) "
+                                      "· color = the palette background")
+        self.lk_background.currentTextChanged.connect(self.changed)
+        f.addRow("Background", self.lk_background)
+        self.lk_clock = QCheckBox("Show the clock")
+        self.lk_media = QCheckBox("Show what's playing, with controls")
+        self.lk_resume = QCheckBox("Lock when waking from sleep")
+        for w in (self.lk_clock, self.lk_media, self.lk_resume):
+            w.toggled.connect(self.changed)
+            f.addRow(w)
+        self.lk_timeout = QSpinBox(minimum=0, maximum=600, suffix=" min", specialValueText="never by itself",
+                                   toolTip="Idle time before the screen locks")
+        self.lk_grace = QSpinBox(minimum=0, maximum=300, suffix=" s",
+                                 toolTip="Right after locking, unlock without the password for this long")
+        for w in (self.lk_timeout, self.lk_grace):
+            w.valueChanged.connect(self.changed)
+        f.addRow("Lock after", self.lk_timeout)
+        f.addRow("Grace time", self.lk_grace)
+
+    def _lock_generate_toggled(self, on: bool) -> None:
+        for w in (self.lk_background, self.lk_clock, self.lk_media, self.lk_resume, self.lk_timeout, self.lk_grace):
+            w.setEnabled(on)
+
     def _desktop_decoration(self, v) -> None:
         """Desktop › Window decoration."""
         f = self._group("Window decoration", v)
@@ -283,6 +342,7 @@ class DesktopPage(FormHelpers):
         self.text["cursors"].setEnabled(not on)
         self.c_base.setEnabled(on)
         self.c_fill.setEnabled(on)
+        self.c_busy.setEnabled(on)
 
     def _splash_generate_toggled(self, on: bool) -> None:
         self.text["splash"].setEnabled(not on)
@@ -301,11 +361,11 @@ class DesktopPage(FormHelpers):
         for w in (self.p_radius, self.p_opacity, self.plasma["outline"]):
             w.setEnabled(on)
 
-    def pick_wallpaper(self) -> None:
+    def pick_wallpaper(self, field: QLineEdit | None = None) -> None:
         f, _ = QFileDialog.getOpenFileName(self, "Choose wallpaper", str(Path.home()),
                                            "Images (*.png *.jpg *.jpeg *.webp *.svg)")
         if f:
-            self.text["wallpaper"].setText(f)
+            (field or self.text["wallpaper"]).setText(f)
 
     def make_wallpaper(self) -> None:
         """Ask what to show, then render a wallpaper in the palette with the image AI on a worker thread."""

@@ -158,7 +158,7 @@ def win(qapp):
 @gui
 def test_sidebar_shows_every_section(win):
     names = [win.tabs.tabText(i) for i in range(win.tabs.count())]
-    assert names == ["Theme", "Colors", "Desktop", "Icons", "Panels", "Fonts", "Tweaks"]
+    assert names == ["Theme", "Colors", "Desktop", "Icons", "Panels", "Fonts", "Effects", "Tweaks"]
     win.tabs.setCurrentIndex(5)
     assert win.tabs.currentIndex() == 5 and win.tabs.stack.currentIndex() == 5
     lst = win.tabs.list

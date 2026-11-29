@@ -87,18 +87,34 @@ color scheme, Plasma style, Konsole scheme, global theme package, panel layout a
 - `[cursorset] generate = true` builds a cursor theme in the palette by recoloring `base` (an installed
   cursor theme with SVG cursors: "breeze_cursors" or "Breeze_Light"; `cursors` is then ignored). `fill` =
   the pointer body: "background" (classic: dark body on dark themes, light on light), "foreground"
-  (inverted, high visibility) or "accent" (colorful). Outline, spinner and badges follow the palette.
+  (inverted, high visibility) or "accent" (colorful). `busy` = the busy spinner: "base" (the base's, in your colors)
+  | "ring" | "dots" | "pulse". Outline, spinner and badges follow the palette.
 - `[login_screen] generate = true` puts the theme (colors, Plasma style, icons, cursors, fonts) on the
   login screen (Plasma Login Manager or SDDM); `background` wallpaper (the theme's; palette color without
   one) | color, `clock` true/false, `sddm_theme` generated (default: our own SDDM login screen in the
   palette) | breeze (SDDM's Breeze theme recolored). Installing it asks for the admin password, so
   only enable it when asked.
+- `[lock_screen] generate = true` sets the lock screen: `background` wallpaper | animated (needs
+  `[live_wallpaper]`) | color, `clock`, `media_controls`, `timeout` minutes idle before locking (0 = never),
+  `grace` seconds, `on_resume`. Only when asked about the lock screen.
 - `[boot_splash] generate = true` makes a Plymouth boot splash (theme name + accent progress bar, also the
   disk-unlock password prompt), `background` gradient | solid, `text` ("" = the theme name). Installing asks for
   the admin password and rebuilds the initramfs, so only enable it when asked.
-- `[apps]` kitty / alacritty / wezterm / ghostty / vscode / firefox / thunderbird (all true by default): matching
+- `[apps]` kitty / alacritty / wezterm / ghostty / vscode / firefox / thunderbird / kate / neovim / helix /
+  jetbrains (all true by default): matching
   terminal, editor, browser and mail themes from the same colors, applied only where the app is installed.
   Leave them unless asked.
+- `[sounds] generate = true` makes a sound theme (login/logout, notifications, warnings, errors, devices, battery,
+  trash, screenshots…) synthesized to fit the theme: `style` auto (from the palette) | soft (bells) | crisp
+  (mallets) | retro (chiptune) | ambient (slow pads), `volume` 0.1..1.0. Leave `custom_dir` as it is. With
+  `generate = false`, `theme` names an INSTALLED sound theme ("" = leave the user's). Only when asked for sounds.
+- `[animations] generate = true` sets window animations: `open_close` pop | slide | zoom | glitch (our own KWin
+  effect; glitch suits HUD/cyber themes) | scale | glide | fade (KWin's), `duration` 50..1500 ms (240 default),
+  `minimize` squash | magiclamp | none, `desktop_switch` slide | fade | none, `wobbly` wobbly windows, `length`
+  every animation's length factor (1 normal, 0.5 snappy, 0 none). Only when asked for animations or motion.
+- `[live_wallpaper] generate = true` replaces the desktop image with an animated wallpaper drawn in the palette:
+  `style` aurora | particles | grid | waves, `speed` 0.25..3, `pause` (stand still under maximized windows).
+  Only when asked for a live/animated wallpaper.
 - `[light_dark] auto = true` also builds the opposite (light or dark) version from the same hues and lets Plasma
   switch between the two at sunrise/sunset. Only when asked for day/night or light/dark switching.
 - `[gtk]` `generate` (default true) gives GNOME / GTK 4 (libadwaita) apps the palette; `flatpak = true` also
@@ -130,7 +146,7 @@ color scheme, Plasma style, Konsole scheme, global theme package, panel layout a
   Leave `signature`, `signature_dir` and `custom_dir` (the user's own icons) as they are.
 - `[tweaks.<file>.<group>]` raw KDE config writes, e.g. `[tweaks.kwinrc.Plugins] blurEnabled = true`.
   Only use keys you are sure exist.
-- Do NOT set `wallpaper` (the user picks the file) or `author` (the user fills that in).
+- Do NOT set `wallpaper` or `[light_dark] wallpaper` (the user picks the files) or `author` (the user fills that in).
 
 ## Design rules
 - Readability: foreground vs background and vs surface contrast >= 4.5:1 (aim for 7+);
@@ -368,6 +384,24 @@ def check(theme: spec.Theme, installed: dict[str, list[str]] | None = None) -> l
             out.append("iconset.custom_dir: nothing asks for " + ", ".join(f"{n}{own[n].suffix}" for n in bad[:6])
                        + (f" and {len(bad) - 6} more" if len(bad) > 6 else "")
                        + " — check the file names (Icons › Icon names…)")
+    so = theme.sounds
+    if not so.generate and so.theme and installed.get("sounds") and \
+            so.theme.lower() not in {n.lower() for n in installed["sounds"]}:
+        out.append(f"sounds.theme = {so.theme!r} is not installed (installed: {', '.join(installed['sounds'])})")
+    if so.custom_dir:
+        from . import soundset
+        own = soundset.own_sounds(so.custom_dir)
+        if not Path(so.custom_dir).expanduser().is_dir():
+            out.append(f"sounds.custom_dir: folder {so.custom_dir} doesn't exist")
+        elif not so.generate and own:
+            out.append("sounds.custom_dir: your own sounds are only used with sounds.generate = true")
+        elif bad := sorted(n for n in own if n not in soundset.EVENTS and n not in soundset.OTHER_EVENTS):
+            out.append("sounds.custom_dir: no event is called " + ", ".join(bad[:6])
+                       + (f" and {len(bad) - 6} more" if len(bad) > 6 else "") + " — check the file names")
+    if theme.light_dark.wallpaper and not theme.light_dark.auto:
+        out.append("light_dark.wallpaper is only used with light_dark.auto = true")
+    if theme.light_dark.wallpaper and not theme.wallpaper:
+        out.append("light_dark.wallpaper needs a wallpaper for the theme itself too")
     return out
 
 
