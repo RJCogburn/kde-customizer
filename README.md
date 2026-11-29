@@ -222,14 +222,27 @@ With **Match wallpaper** on, the AI looks at your wallpaper and builds the palet
 checked for readable contrast and for icon, cursor and Plasma themes that aren't installed. If a check
 fails, the AI is asked to fix it once.
 
-| Provider | What you need |
-| --- | --- |
-| **Claude Code** (default) | The `claude` CLI, signed in. Uses your Claude plan, no API key. |
-| Claude API | `ANTHROPIC_API_KEY` and `pip install -e '.[ai]'` |
-| OpenAI / Gemini / OpenRouter | API key env var and a model name |
-| Ollama / LM Studio | A local server and a model name |
+**Choosing the AI.** Use any AI you have. The first time you open KDE Customizer, the start page offers
+**Choose an AI…** (later: click the AI name in the Design with AI box, or its gear). The window shows which
+ones are ready on this computer, preselects the best one, and has a **Test** button.
 
-Choose the provider with the gear button in the GUI, or with `--provider` / `--model` on the command line.
+| Kind | Choices | What you need |
+| --- | --- | --- |
+| Command-line AI agents (their own sign-in, no API key) | **Claude Code**, **OpenAI Codex CLI**, **Gemini CLI** (free with a Google account), **GitHub Copilot CLI**, **opencode**, or **any other command** | The program installed and signed in once |
+| AI services | Claude API, Google Gemini API (free tier), OpenAI API, OpenRouter (some free models) | An API key (typed in, or its environment variable) |
+| On this computer (free) | **Ollama**, **LM Studio**, **llama.cpp server**, or **any OpenAI-compatible server** (vLLM, Jan, KoboldCpp, LocalAI…; also hosted ones like Groq, Mistral, DeepSeek) | The server running; pick a model from its list |
+
+For **any other command**, enter its command line: the request goes to it on stdin, or in place of `{prompt}`
+(e.g. `my-agent --print {prompt}`); whatever it prints is the answer. It runs in an empty temporary folder.
+
+The choice is saved in `~/.config/kdecustomizer/ai.json` (readable by you only) and shared by the GUI and the
+command line:
+
+```sh
+kdec ai-setup                                   # what's ready here, and what's chosen
+kdec ai-setup --use ollama --model qwen3        # choose one (also: --base-url, --command, --api-key)
+kdec ai "warm autumn" --provider gemini-cli     # or pick one for a single run
+```
 
 **Any chat AI, no setup:** in the GUI menu use *Copy prompt for any chat AI*, paste it into the AI, then
 *Paste AI reply…*. On the command line, `kdec ai "..." --prompt-only` prints the same prompt.

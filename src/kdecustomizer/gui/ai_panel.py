@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import copy
-from dataclasses import replace
+import html
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QSettings, Qt, QThread, Signal
@@ -20,74 +20,266 @@ def _settings() -> QSettings:
     return QSettings("kdecustomizer", "kdec-gui")
 
 
-def current_provider() -> tuple[ai.Provider, str | None]:
+def _migrate() -> None:
+    """AI settings used to live in the GUI's QSettings; move them to ai.json (shared with `kdec ai`) once."""
     s = _settings()
-    key = s.value("ai/provider", "claude-code")
-    prov = replace(ai.PRESETS.get(key, ai.PRESETS["claude-code"]))
-    prov.model = s.value(f"ai/{key}/model", prov.model) or prov.model
-    prov.base_url = s.value(f"ai/{key}/base_url", prov.base_url) or prov.base_url
-    return prov, (s.value(f"ai/{key}/api_key", "") or None)
+    key = s.value("ai/provider", "")
+    if not key or ai.settings_path().exists():
+        return
+    d = {"provider": key, "providers": {}}
+    for k in ai.PRESETS:
+        saved = {f: s.value(f"ai/{k}/{f}", "") for f in ("model", "base_url", "api_key")}
+        if any(saved.values()):
+            d["providers"][k] = {f: v for f, v in saved.items() if v}
+    ai.save_settings(d)
+    s.remove("ai")
+
+
+def current_provider() -> tuple[ai.Provider, str | None]:
+    _migrate()
+    return ai.provider()
+
+
+class _Probe(QObject):
+    """ai.detect() (it asks local servers) and a model list, off the GUI thread."""
+
+    found = Signal(dict)
+    models = Signal(str, list)
+
+    def __init__(self, settings: dict, key: str | None = None):
+        super().__init__()
+        self.settings, self.key = settings, key
+
+    def run(self):
+        if self.key is None:
+            self.found.emit(ai.detect(self.settings))
+        else:
+            prov, api_key = ai.provider(self.key, self.settings)
+            self.models.emit(self.key, ai.list_models(prov, api_key, timeout=5))
+
+
+class _Tester(QObject):
+    """One tiny request, so you know the chosen AI answers before designing with it."""
+
+    done = Signal(bool, str)
+
+    def __init__(self, prov, key):
+        super().__init__()
+        self.prov, self.key = prov, key
+
+    def run(self):
+        try:
+            reply = ai.call_provider(self.prov, "You are a test. Reply with the single word OK.",
+                                     [{"role": "user", "content": "Reply with OK."}], self.key)
+        except ai.AIError as e:
+            self.done.emit(False, str(e))
+        except Exception as e:  # noqa: BLE001 — SDK/network surprises
+            self.done.emit(False, f"{type(e).__name__}: {e}")
+        else:
+            self.done.emit(True, reply.strip()[:80] or "(an empty answer)")
 
 
 class SettingsDialog(QDialog):
-    """AI provider, model, API URL and key (kept in QSettings, per provider)."""
+    """Choose the AI: what's found on this computer is marked; each provider keeps its own model, URL, command and
+    key (in ai.json, shared with `kdec ai`)."""
 
-    def __init__(self, parent=None):
+    GROUPS = [("Command-line AI agents (use their own sign-in)", ("claude-code", "codex", "gemini-cli", "copilot",
+                                                                  "opencode", "agent")),
+              ("AI services (API key)", ("claude", "gemini", "openai", "openrouter")),
+              ("On this computer", ("ollama", "lmstudio", "llamacpp", "custom"))]
+
+    def __init__(self, parent=None, first_run: bool = False):
         super().__init__(parent)
-        self.setWindowTitle("AI settings")
-        self.s = _settings()
-        f = QFormLayout(self)
+        self.setWindowTitle("Choose an AI")
+        self.setMinimumWidth(560)
+        _migrate()
+        self.data = ai.load_settings()
+        self.data.setdefault("providers", {})
+        self.found: dict[str, tuple[bool, str]] = {}
+        self._threads: list[QThread] = []
+        v = QVBoxLayout(self)
+        intro = QLabel(("<b>Design with AI</b> turns a description (“cozy autumn, dock at the bottom”) into a theme. "
+                        if first_run else "")
+                       + "Pick any AI you have: an agent you're signed in to, an API key, or a model running on "
+                         "this computer. No AI? Use the ☰ menu's “Copy prompt for any chat AI” instead.")
+        intro.setWordWrap(True)
+        v.addWidget(intro)
+        f = self.form = QFormLayout()
+        v.addLayout(f)
         self.provider = QComboBox()
-        for k, p in ai.PRESETS.items():
-            self.provider.addItem(p.name, k)
-        self.model = QLineEdit()
+        for title, keys in self.GROUPS:
+            self.provider.addItem(title)
+            item = self.provider.model().item(self.provider.count() - 1)
+            item.setEnabled(False)
+            fnt = item.font()
+            fnt.setBold(True)
+            item.setFont(fnt)
+            for k in keys:
+                self.provider.addItem("    " + ai.PRESETS[k].name, k)
+        self.status = QLabel("Looking for AIs on this computer…", wordWrap=True)
+        self.model = QComboBox(editable=True)
+        self.model.setInsertPolicy(QComboBox.NoInsert)
+        self.refresh_models = QToolButton(icon=QIcon.fromTheme("view-refresh"), toolTip="List this server's models")
+        self.refresh_models.clicked.connect(self._list_models)
+        mrow = QHBoxLayout()
+        mrow.addWidget(self.model, 1)
+        mrow.addWidget(self.refresh_models)
+        self.command = QLineEdit()
+        self.command.setPlaceholderText("e.g.  my-agent --model X --print {prompt}   (no {prompt}: it's sent on stdin)")
         self.base_url = QLineEdit()
+        self.base_url.setPlaceholderText("e.g. http://localhost:8000/v1")
         self.key = QLineEdit(echoMode=QLineEdit.Password)
-        self.key_hint = QLabel(wordWrap=True)
-        self.key_hint.setStyleSheet("color: palette(placeholder-text);")
-        f.addRow("Provider", self.provider)
-        f.addRow("Model", self.model)
-        f.addRow("API URL", self.base_url)
-        f.addRow("API key", self.key)
-        f.addRow(self.key_hint)
+        self.hint = QLabel(wordWrap=True)
+        self.hint.setTextFormat(Qt.RichText)
+        self.hint.setOpenExternalLinks(True)
+        self.hint.setTextInteractionFlags(Qt.TextBrowserInteraction)
+        self.hint.setStyleSheet("color: palette(placeholder-text);")
+        f.addRow("AI", self.provider)
+        f.addRow("", self.status)
+        self.rows = {}
+        for label, w in (("Model", mrow), ("Command", self.command), ("API URL", self.base_url),
+                         ("API key", self.key)):
+            f.addRow(label, w)
+            self.rows[label] = w
+        f.addRow(self.hint)
+        brow = QHBoxLayout()
+        self.test_btn = QPushButton(QIcon.fromTheme("network-connect"), "Test")
+        self.test_btn.setToolTip("Send one tiny request to check that it answers")
+        self.test_btn.clicked.connect(self._test)
+        self.test_result = QLabel(wordWrap=True)
+        self.test_result.setTextFormat(Qt.PlainText)
+        brow.addWidget(self.test_btn)
+        brow.addWidget(self.test_result, 1)
+        v.addLayout(brow)
         bb = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
+        bb.button(QDialogButtonBox.Save).setText("Use this AI")
         bb.accepted.connect(self._save)
         bb.rejected.connect(self.reject)
-        f.addRow(bb)
+        v.addWidget(bb)
         self.provider.currentIndexChanged.connect(self._load)
-        self.provider.setCurrentIndex(max(0, self.provider.findData(self.s.value("ai/provider", "claude-code"))))
+        self._shown = None
+        start = self.data.get("provider") or "claude-code"
+        self.provider.setCurrentIndex(max(1, self.provider.findData(start)))
         self._load()
+        self._run(_Probe(dict(self.data)), "found", self._found)
+
+    # --- helpers --------------------------------------------------------------------
+    def _run(self, worker: QObject, signal: str, slot):
+        th = QThread(self)
+        worker.moveToThread(th)
+        th.started.connect(worker.run)
+        getattr(worker, signal).connect(slot)
+        getattr(worker, signal).connect(th.quit)
+        th.finished.connect(lambda: self._threads.remove(th) if th in self._threads else None)
+        self._threads.append(th)
+        th._worker = worker  # keep it alive
+        th.start()
+
+    def done(self, r):
+        for th in list(self._threads):
+            th.quit()
+            th.wait(3000)
+        super().done(r)
 
     def _key(self) -> str:
-        return self.provider.currentData()
+        return self.provider.currentData() or "claude-code"
+
+    def _remember(self):
+        """Keep the fields of the provider being left, so switching back and forth doesn't lose them."""
+        if self._shown is None:
+            return
+        self.data["providers"][self._shown] = {k: v for k, v in {
+            "model": self.model.currentText().strip(), "base_url": self.base_url.text().strip(),
+            "api_key": self.key.text().strip(), "command": self.command.text().strip()}.items()
+            if v and v != getattr(ai.PRESETS[self._shown], k, "")}
+
+    def _found(self, found: dict):
+        self.found = found
+        for i in range(self.provider.count()):
+            k = self.provider.itemData(i)
+            if k:
+                ok = found.get(k, (False,))[0]
+                self.provider.setItemText(i, f"    {ai.PRESETS[k].name}{'   ✓ ready' if ok else ''}")
+        ready = [ai.PRESETS[k].name for k in ai._PREFERENCE if found.get(k, (False,))[0]]
+        if not self.data.get("provider"):
+            best = ai.recommended(found)
+            if best:
+                self.provider.setCurrentIndex(self.provider.findData(best))
+        self.status.setText(("Ready on this computer: " + ", ".join(ready)) if ready else
+                            "No AI found on this computer yet — install one below, or add an API key.")
+        self._load()
 
     def _load(self, *_):
-        """Show the saved settings of the selected provider; fields it doesn't use are disabled."""
-        k = self._key()
-        p = ai.PRESETS[k]
-        self.model.setText(self.s.value(f"ai/{k}/model", p.model))
-        self.model.setPlaceholderText(p.model or "required, e.g. the model's id at this provider")
-        self.base_url.setText(self.s.value(f"ai/{k}/base_url", p.base_url))
-        self.base_url.setEnabled(p.kind == "openai")
-        self.key.setText(self.s.value(f"ai/{k}/api_key", ""))
-        self.key.setEnabled(p.kind != "claude-code")
-        if p.kind == "claude-code":
-            self.model.setPlaceholderText("your Claude Code default (or: opus, sonnet, haiku)")
-            self.key_hint.setText("Uses your Claude Code sign-in — the same account as the VS Code extension. "
-                                  "No API key; requests count toward your Claude plan. If it says you're not "
-                                  "signed in, run `claude` in a terminal once and log in.")
+        """Show the selected provider's saved settings; only the fields it uses are shown."""
+        if self.provider.currentData() is None:     # a group title
+            self.provider.setCurrentIndex(self.provider.currentIndex() + 1)
             return
-        env ="ANTHROPIC_API_KEY (or `ant auth login`)" if p.kind == "anthropic" else p.key_env
-        self.key_hint.setText(
-            (f"Leave empty to use {env} from your environment. " if env else "No key needed for local models. ")
-            + "A key entered here is stored unencrypted in ~/.config/kdecustomizer/.")
+        self._remember()
+        k = self._key()
+        self._shown = k
+        p, key = ai.provider(k, self.data)
+        self.model.clear()
+        self.model.setEditText(p.model)
+        self.command.setText(p.command)
+        self.base_url.setText(p.base_url)
+        self.key.setText(key or "")
+        uses = {"Model": p.kind != "agent" or bool(p.model_flag),
+                "Command": p.kind == "agent", "API URL": p.kind == "openai",
+                "API key": p.kind in ("anthropic", "openai") and not p.base_url.startswith("http://localhost")}
+        for label, w in self.rows.items():
+            self.form.setRowVisible(w, uses[label])
+        self.refresh_models.setVisible(p.kind == "openai")
+        self.model.lineEdit().setPlaceholderText(
+            {"claude-code": "its default (or: opus, sonnet, haiku)", "agent": "its default"}.get(
+                p.kind, "required: pick one (↻ lists them) or type its id"))
+        ok, what = self.found.get(k, (None, ""))
+        lines = [html.escape(p.cost)] if p.cost else []
+        if ok is not None:
+            lines.append(("✓ " if ok else "✗ ") + html.escape(what))
+        if not ok and p.install and p.install.startswith("http"):
+            lines.append(f'Get it: <a href="{p.install}">{p.install}</a>')
+        elif not ok and p.install:
+            lines.append(f"Install: <code>{html.escape(p.install)}</code>, then run it once in a terminal to sign in.")
+        if p.kind in ("anthropic", "openai") and p.key_env:
+            lines.append(f"Leave the key empty to use ${p.key_env}. A key entered here is saved in "
+                         f"{html.escape(str(ai.settings_path()))} (readable by you only).")
+        self.hint.setText("<br>".join(lines))
+        self.test_result.clear()
+        if p.kind == "openai" and ok:
+            self._list_models()
+
+    def _list_models(self):
+        self._remember()
+        self._run(_Probe(dict(self.data), self._key()), "models", self._got_models)
+
+    def _got_models(self, key: str, models: list):
+        if key != self._key() or not models:
+            return
+        text = self.model.currentText()
+        self.model.clear()
+        self.model.addItems(models)
+        self.model.setEditText(text or (models[0] if len(models) == 1 else ""))
+
+    def _chosen(self) -> tuple[ai.Provider, str | None]:
+        self._remember()
+        return ai.provider(self._key(), self.data)
+
+    def _test(self):
+        self.test_btn.setEnabled(False)
+        self.test_result.setStyleSheet("")
+        self.test_result.setText("Asking…")
+        self._run(_Tester(*self._chosen()), "done", self._tested)
+
+    def _tested(self, ok: bool, text: str):
+        self.test_btn.setEnabled(True)
+        self.test_result.setStyleSheet("" if ok else "color:#d4351c;")
+        self.test_result.setText(("✓ It answered: " if ok else "✗ ") + text)
 
     def _save(self):
-        k = self._key()
-        self.s.setValue("ai/provider", k)
-        self.s.setValue(f"ai/{k}/model", self.model.text().strip())
-        self.s.setValue(f"ai/{k}/base_url", self.base_url.text().strip())
-        self.s.setValue(f"ai/{k}/api_key", self.key.text().strip())
+        self._remember()
+        self.data["provider"] = self._key()
+        self.data["providers"] = {k: v for k, v in self.data["providers"].items() if v}
+        ai.save_settings(self.data)
         self.accept()
 
 
@@ -131,8 +323,8 @@ class AIPanel(QWidget):
 
         head = QHBoxLayout()
         title = QLabel("<b>Design with AI</b>")
-        self.provider_label = QLabel()
-        self.provider_label.setStyleSheet("color: palette(placeholder-text);")
+        self.provider_label = QLabel(textFormat=Qt.RichText)
+        self.provider_label.linkActivated.connect(lambda _: self.settings())
         gear = QToolButton(icon=QIcon.fromTheme("configure"), toolTip="AI settings")
         gear.clicked.connect(self.settings)
         more = QToolButton(icon=QIcon.fromTheme("application-menu"), toolTip="Use any AI without an API key")
@@ -197,8 +389,17 @@ class AIPanel(QWidget):
         self._show_provider()
 
     def _show_provider(self):
+        """The chosen AI (click it to change), or a link to choose one when none is chosen yet."""
+        _migrate()
+        if not ai.configured():
+            self.provider_label.setText('<a href="setup">Choose an AI…</a>')
+            self.provider_label.setToolTip("No AI chosen yet: pick an agent, an API key or a local model")
+            return
         prov, _ = current_provider()
-        self.provider_label.setText(f"{prov.name}{' · ' + prov.model if prov.model else ''}")
+        self.provider_label.setText(f'<a href="setup" style="color: palette(placeholder-text); text-decoration: none;">'
+                                    f'{html.escape(prov.name)}{" · " + html.escape(prov.model) if prov.model else ""}'
+                                    "</a>")
+        self.provider_label.setToolTip("Change the AI")
 
     # --- reference attachments ------------------------------------------------------
     def add_refs(self, paths: list[str]):
@@ -270,9 +471,10 @@ class AIPanel(QWidget):
         QGuiApplication.clipboard().setText(text)
         self._say(msg)
 
-    def settings(self):
-        if SettingsDialog(self).exec():
-            self._show_provider()
+    def settings(self) -> bool:
+        ok = bool(SettingsDialog(self, first_run=not ai.configured()).exec())
+        self._show_provider()
+        return ok
 
     def copy_prompt(self):
         self._copy(ai.prompt_text(self.prompt.toPlainText(), self.get_theme(), self.refs),
@@ -307,6 +509,8 @@ class AIPanel(QWidget):
     def generate(self):
         """Send the request to the chosen provider on a worker thread."""
         if self.thread:
+            return
+        if not ai.configured() and not self.settings():
             return
         prov, key = current_provider()
         theme = copy.deepcopy(self.get_theme())
