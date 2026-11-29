@@ -5,6 +5,9 @@ What changed in each release of KDE Customizer. Downloads for every version are 
 
 ## Unreleased
 
+## 0.1.28 — 2026-11-28
+
+- A changelog: `CHANGELOG.md` lists what changed in every release, and release notes on GitHub now come from it.
 - Every push and pull request is now tested: the test suite runs and every example and starter theme is built.
 
 ## 0.1.27 — 2026-11-28
