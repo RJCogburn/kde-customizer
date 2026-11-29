@@ -1,0 +1,41 @@
+# Every push to main and every pull request: the test suite, plus a build of every example and starter
+# with its install.sh syntax-checked. Packaging and the distro install tests stay in release.yml (tags).
+name: ci
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "LICENSE"]
+  pull_request:
+    paths-ignore: ["**.md", "LICENSE"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Same setup as release.yml's `test` job: PySide6 and kwriteconfig6 so the GUI and login-script tests run.
+  test:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      # breeze-icons: starters with a generated icon set (Star Citizen) recolor breeze-dark
+      - name: Python, PySide6, KConfig, Breeze icons
+        run: pacman -Syu --noconfirm --needed python python-pytest pyside6 qt6-svg kconfig ttf-dejavu breeze-icons
+      - uses: actions/checkout@v7
+      - name: pytest
+        run: QT_QPA_PLATFORM=offscreen python -m pytest -q
+      - name: Build every example and starter
+        run: |
+          set -euo pipefail
+          export QT_QPA_PLATFORM=offscreen PYTHONPATH=src
+          for spec in examples/*.toml src/kdecustomizer/starters/*.toml src/kdecustomizer/starters/*/theme.toml; do
+            echo "== $spec"
+            out=$(mktemp -d)
+            python -m kdecustomizer.cli build "$spec" -o "$out" | tail -1
+            for sh in $(find "$out" -name '*.sh'); do bash -n "$sh"; done
+          done
