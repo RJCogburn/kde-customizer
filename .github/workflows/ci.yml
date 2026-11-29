@@ -23,8 +23,9 @@ jobs:
     runs-on: ubuntu-latest
     container: archlinux:latest
     steps:
-      - name: Python, PySide6, KConfig
-        run: pacman -Syu --noconfirm --needed python python-pytest pyside6 qt6-svg kconfig ttf-dejavu
+      # breeze-icons: starters with a generated icon set (Star Citizen) recolor breeze-dark
+      - name: Python, PySide6, KConfig, Breeze icons
+        run: pacman -Syu --noconfirm --needed python python-pytest pyside6 qt6-svg kconfig ttf-dejavu breeze-icons
       - uses: actions/checkout@v7
       - name: pytest
         run: QT_QPA_PLATFORM=offscreen python -m pytest -q
