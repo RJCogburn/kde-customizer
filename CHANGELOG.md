@@ -5,6 +5,8 @@ What changed in each release of KDE Customizer. Downloads for every version are 
 
 ## Unreleased
 
+## 0.1.32 — 2026-11-29
+
 - **Use any AI.** Design with AI now works with command-line agents (Claude Code, OpenAI Codex CLI, Gemini CLI,
   GitHub Copilot CLI, opencode, or any command you enter), AI services (Claude, Gemini, OpenAI, OpenRouter) and
   models on your own computer (Ollama, LM Studio, llama.cpp, or any OpenAI-compatible server).
