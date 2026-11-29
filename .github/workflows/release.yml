@@ -272,8 +272,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="${GITHUB_REF_NAME}"
-          # this version's section of CHANGELOG.md ("## 0.1.27 — date" up to the next "## ")
-          awk -v v="${tag#v}" '/^## /{p = ($2 == v); next} p' CHANGELOG.md > notes.md
+          # this version's section of CHANGELOG.md ("## 0.1.27 — date" up to the next "## "); wrapped bullet
+          # lines are joined, since release notes show every line break
+          awk -v v="${tag#v}" '/^## /{p = ($2 == v); next}
+            p { if (/^  +[^ ]/ && have) { sub(/^ +/, ""); buf = buf " " $0 } else { if (have) print buf; buf = $0; have = 1 } }
+            END { if (have) print buf }' CHANGELOG.md | sed '/./,$!d' > notes.md
           printf '\nDownloads for every Linux distribution — see the README for which one to pick.\n' >> notes.md
           gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
             || gh release create "$tag" -R "$GITHUB_REPOSITORY" --title "KDE Customizer ${tag#v}" \
