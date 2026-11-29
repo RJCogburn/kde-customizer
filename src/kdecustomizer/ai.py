@@ -89,8 +89,9 @@ color scheme, Plasma style, Konsole scheme, global theme package, panel layout a
   the pointer body: "background" (classic: dark body on dark themes, light on light), "foreground"
   (inverted, high visibility) or "accent" (colorful). Outline, spinner and badges follow the palette.
 - `[login_screen] generate = true` puts the theme (colors, Plasma style, icons, cursors, fonts) on the
-  login screen (Plasma Login Manager, or SDDM with its Breeze theme); `background` wallpaper (the theme's;
-  palette color without one) | color, `clock` true/false. Installing it asks for the admin password, so
+  login screen (Plasma Login Manager or SDDM); `background` wallpaper (the theme's; palette color without
+  one) | color, `clock` true/false, `sddm_theme` generated (default: our own SDDM login screen in the
+  palette) | breeze (SDDM's Breeze theme recolored). Installing it asks for the admin password, so
   only enable it when asked.
 - `[boot_splash] generate = true` makes a Plymouth boot splash (theme name + accent progress bar, also the
   disk-unlock password prompt), `background` gradient | solid, `text` ("" = the theme name). Installing asks for

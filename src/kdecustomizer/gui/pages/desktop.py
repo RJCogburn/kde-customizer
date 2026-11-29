@@ -227,6 +227,13 @@ class DesktopPage(FormHelpers):
         self.l_clock = QCheckBox("Show the clock")
         self.l_clock.toggled.connect(self.changed)
         f.addRow(self.l_clock)
+        self.l_sddm = QComboBox()
+        self.l_sddm.addItems(list(spec.LoginScreen.SDDM_THEMES))
+        self.l_sddm.setToolTip("Only used with SDDM. generated = a login screen built from the palette that needs "
+                               "nothing but SDDM; breeze = KDE's Breeze login screen in your colors (needs "
+                               "plasma-desktop's Breeze SDDM theme)")
+        self.l_sddm.currentTextChanged.connect(self.changed)
+        f.addRow("SDDM theme", self.l_sddm)
 
     def _desktop_decoration(self, v) -> None:
         """Desktop › Window decoration."""
@@ -270,6 +277,7 @@ class DesktopPage(FormHelpers):
     def _login_generate_toggled(self, on: bool) -> None:
         self.l_background.setEnabled(on)
         self.l_clock.setEnabled(on)
+        self.l_sddm.setEnabled(on)
 
     def _cursor_generate_toggled(self, on: bool) -> None:
         self.text["cursors"].setEnabled(not on)

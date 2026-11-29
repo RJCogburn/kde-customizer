@@ -11,6 +11,7 @@ import tarfile
 from pathlib import Path
 
 from . import build as builder
+from .generators import sddmtheme
 from .spec import Theme
 
 
@@ -54,6 +55,10 @@ def export(theme: Theme, dest_dir: str | Path, build_root: str | Path = "build")
     if theme.konsole and (out / "konsole").is_dir():
         add("konsole", _pack(out / "konsole", dest / f"{slug}-konsole.tar.gz"), "Konsole Color Schemes",
             "Konsole colors (.colorscheme + profile)")
+    sddm_dir = out / "login" / "sddm" / sddmtheme.name(theme)
+    if theme.login_screen.generate and sddm_dir.is_dir():
+        add("sddm", _pack(sddm_dir, dest / f"{slug}-sddm.tar.gz"), "SDDM Login Themes",
+            "the SDDM login screen (System Settings › Login Screen (SDDM) › Install From File)")
     if theme.boot_splash.generate and (out / "boot").is_dir():
         bdir = next((d for d in (out / "boot").iterdir() if d.is_dir()), None)
         if bdir:
