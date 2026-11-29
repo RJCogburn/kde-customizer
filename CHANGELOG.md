@@ -5,6 +5,8 @@ What changed in each release of KDE Customizer. Downloads for every version are 
 
 ## Unreleased
 
+## 0.1.33 — 2026-11-29
+
 - **The version is easy to find:** in the window title, next to the name on the start page, and on a version button
   at the right of the toolbar that opens **About** (what's new, links, *Copy version info* for bug reports).
   `kdec --version` on the command line.
