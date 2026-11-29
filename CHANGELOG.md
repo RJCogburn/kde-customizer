@@ -5,6 +5,8 @@ What changed in each release of KDE Customizer. Downloads for every version are 
 
 ## Unreleased
 
+## 0.1.31 — 2026-11-29
+
 - **Panels stay on their own monitor**: when a monitor goes to sleep it can disconnect, and Plasma moves its panel
   to another screen and leaves it there (two panels on one screen). The new panel keeper puts each panel back once
   its monitor returns; panels you move yourself stay where you put them. Turn it on in Panels › Multiple monitors
