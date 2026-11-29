@@ -5,6 +5,8 @@ What changed in each release of KDE Customizer. Downloads for every version are 
 
 ## Unreleased
 
+## 0.1.29 — 2026-11-28
+
 - **A login screen of its own for SDDM**: with SDDM, the login screen is now built from your palette (clock,
   user picker, password box, session and keyboard layout, sleep/restart/shut down) and needs nothing but SDDM,
   where before it needed plasma-desktop's Breeze theme. `[login_screen] sddm_theme = "breeze"` (or Desktop ›
