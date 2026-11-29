@@ -16,7 +16,7 @@ optdepends=('claude-code: AI design with your Claude Code login (default AI prov
             'papirus-icon-theme: a good base for generated icon sets'
             'kvantum: apply generated app styles ([widgets] generate)')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('58721a8918e35ada9022ee8b8758d34d6292f08073f85f2bf6ada300a490b8d2')
+sha256sums=('c261e7c767ddfb19d17b7c8ed317b21594000c0e9c8cd499408a38e2fdb87eac')
 
 build() {
   cd "$pkgname-$pkgver"
