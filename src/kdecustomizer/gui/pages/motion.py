@@ -4,11 +4,12 @@ are called by Editing.to_form / from_form."""
 from __future__ import annotations
 
 import copy
+import shutil
 import tempfile
 from pathlib import Path
 
 from PySide6.QtCore import QEasingCurve, QRectF, QSize, Qt, QVariantAnimation
-from PySide6.QtGui import QColor, QPainter, QPainterPath
+from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QPushButton, QSpinBox,
     QWidget,
@@ -128,6 +129,8 @@ class MotionPage(FormHelpers):
         self._motion_sounds(v)
         self._motion_animations(v)
         self._motion_live_wallpaper(v)
+        self._motion_day_wallpaper(v)
+        self._motion_lighting(v)
         v.addStretch()
         return scroll(page)
 
@@ -173,6 +176,9 @@ class MotionPage(FormHelpers):
         if not soundset.player():
             self.so_play.setEnabled(False)
             self.so_play.setToolTip("No sound player found (pw-play, paplay or aplay)")
+        for c in (self.so_event, self.so_theme):     # long entries mustn't widen the whole page
+            c.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+            c.setMinimumContentsLength(10)
         row.addWidget(self.so_event, 1)
         row.addWidget(self.so_play)
         f.addRow("Hear", row)
@@ -292,6 +298,104 @@ class MotionPage(FormHelpers):
         for w in (self.lw_style, self.lw_speed, self.lw_pause):
             w.setEnabled(on)
 
+    # ---- wallpaper through the day ----
+    def _motion_day_wallpaper(self, v) -> None:
+        from PySide6.QtCore import QTime
+        from PySide6.QtWidgets import QTimeEdit
+        f = self._group("Wallpaper through the day", v)
+        self.dw_generate = QCheckBox("A different picture for dawn, day, dusk and night")
+        self.dw_generate.setToolTip("The pictures fade into each other at the times below. An empty one uses the "
+                                    "theme's wallpaper. (Not together with the animated wallpaper.)")
+        self.dw_generate.toggled.connect(self.changed)
+        self.dw_generate.toggled.connect(self._day_generate_toggled)
+        f.addRow(self.dw_generate)
+        self.dw: dict[str, tuple] = {}
+        for slot in spec.DayWallpaper.SLOTS:
+            row = QHBoxLayout()
+            at = QTimeEdit()
+            at.setDisplayFormat("HH:mm")
+            at.timeChanged.connect(self.changed)
+            pic = QLineEdit(placeholderText="the theme's wallpaper")
+            pic.setMinimumWidth(60)
+            pic.textChanged.connect(self.changed)
+            browse = QPushButton(QIcon.fromTheme("document-open"), "")
+            browse.setToolTip("Choose image…")
+            browse.clicked.connect(lambda _=False, e=pic: self.pick_wallpaper(e))
+            row.addWidget(at)
+            row.addWidget(pic, 1)
+            row.addWidget(browse)
+            f.addRow(slot.capitalize(), row)
+            self.dw[slot] = (at, pic, browse)
+        self._qtime = QTime
+
+    def _day_generate_toggled(self, on: bool) -> None:
+        for w in (w for trio in self.dw.values() for w in trio):
+            w.setEnabled(on)
+
+    # ---- keyboard / RGB lighting ----
+    def _motion_lighting(self, v) -> None:
+        f = self._group("Keyboard and RGB lighting", v)
+        self.li_generate = QCheckBox("Light the keyboard and RGB devices in the theme's color")
+        self.li_generate.setToolTip("A be quiet! Dark Mount keyboard (darkmount) and anything OpenRGB drives: "
+                                    "keyboards, mice, RAM, fans, LED strips. Switches with light/dark.")
+        self.li_generate.toggled.connect(self.changed)
+        self.li_generate.toggled.connect(self._lighting_generate_toggled)
+        f.addRow(self.li_generate)
+        self.li_color = QComboBox()
+        self.li_color.addItems(["The accent color", "Another color"])
+        self.li_color.currentIndexChanged.connect(self.changed)
+        self.li_color.currentIndexChanged.connect(lambda i: self.li_custom.setEnabled(i == 1
+                                                                                      and self.li_generate.isChecked()))
+        f.addRow("Color", self.li_color)
+        self.li_custom = QLineEdit(placeholderText="#rrggbb")
+        self.li_custom.textChanged.connect(self.changed)
+        f.addRow("Other color", self.li_custom)
+        self.li_effect = QComboBox()
+        self.li_effect.addItems(list(spec.Lighting.EFFECTS))
+        self.li_effect.setToolTip("static = steady · breathing = slowly fading in and out · wave = shades of the "
+                                  "color moving across the keyboard (OpenRGB devices stay steady)")
+        self.li_effect.currentTextChanged.connect(self.changed)
+        f.addRow("Effect", self.li_effect)
+        row = QHBoxLayout()
+        self.li_darkmount = QCheckBox("Dark Mount keyboard")
+        self.li_openrgb = QCheckBox("OpenRGB devices")
+        for w in (self.li_darkmount, self.li_openrgb):
+            w.toggled.connect(self.changed)
+            row.addWidget(w)
+        self.li_try = QPushButton(QIcon.fromTheme("games-hint"), "Try it now")
+        self.li_try.setToolTip("Light them up in this color right away (Apply sets it for good)")
+        self.li_try.clicked.connect(self._lighting_try)
+        row.addStretch()
+        f.addRow(row)
+        try_row = QHBoxLayout()
+        try_row.addWidget(self.li_try)
+        try_row.addStretch()
+        f.addRow(try_row)
+        found = [n for n, exe in (("darkmount", "darkmount"), ("OpenRGB", "openrgb")) if shutil.which(exe)]
+        note = QLabel(("Found here: " + ", ".join(found)) if found else
+                      "Neither darkmount nor openrgb is installed here; the theme still carries the setting.")
+        note.setStyleSheet("color: palette(placeholder-text)")
+        f.addRow(note)
+
+    def _lighting_generate_toggled(self, on: bool) -> None:
+        for w in (self.li_color, self.li_effect, self.li_darkmount, self.li_openrgb, self.li_try):
+            w.setEnabled(on)
+        self.li_custom.setEnabled(on and self.li_color.currentIndex() == 1)
+
+    def _lighting_try(self) -> None:
+        from PySide6.QtCore import QProcess
+        from ...generators import lighting
+        t = copy.deepcopy(self.theme)
+        self._motion_from_form(t)
+        t.lighting.generate = True
+        try:
+            script = "\n".join(lighting.lines(t)[1:])
+        except ValueError as e:
+            self.statusBar().showMessage(f"Lighting: {e}", 6000)
+            return
+        QProcess.startDetached("bash", ["-c", script])
+        self.statusBar().showMessage("Lighting sent (OpenRGB can take a few seconds)…", 5000)
+
     # ---- form <-> theme ----
     def _motion_to_form(self, t: spec.Theme) -> None:
         so, an, lw = t.sounds, t.animations, t.live_wallpaper
@@ -315,6 +419,20 @@ class MotionPage(FormHelpers):
         self.lw_speed.setValue(lw.speed)
         self.lw_pause.setChecked(lw.pause)
         self._live_generate_toggled(lw.generate)
+        dw = t.day_wallpaper
+        self.dw_generate.setChecked(dw.generate)
+        for slot, (at, pic, _) in self.dw.items():
+            at.setTime(self._qtime.fromString(getattr(dw, f"{slot}_at"), "HH:mm"))
+            pic.setText(getattr(dw, slot))
+        self._day_generate_toggled(dw.generate)
+        li = t.lighting
+        self.li_generate.setChecked(li.generate)
+        self.li_color.setCurrentIndex(1 if li.color == "custom" else 0)
+        self.li_custom.setText(li.custom)
+        self.li_effect.setCurrentText(li.effect)
+        self.li_darkmount.setChecked(li.darkmount)
+        self.li_openrgb.setChecked(li.openrgb)
+        self._lighting_generate_toggled(li.generate)
 
     def _motion_from_form(self, t: spec.Theme) -> None:
         so, an, lw = t.sounds, t.animations, t.live_wallpaper
@@ -334,4 +452,16 @@ class MotionPage(FormHelpers):
         lw.style = self.lw_style.currentText()
         lw.speed = round(self.lw_speed.value(), 2)
         lw.pause = self.lw_pause.isChecked()
+        dw = t.day_wallpaper
+        dw.generate = self.dw_generate.isChecked()
+        for slot, (at, pic, _) in self.dw.items():
+            setattr(dw, f"{slot}_at", at.time().toString("HH:mm"))
+            setattr(dw, slot, pic.text().strip())
+        li = t.lighting
+        li.generate = self.li_generate.isChecked()
+        li.custom = self.li_custom.text().strip()
+        li.color = "custom" if self.li_color.currentIndex() == 1 and li.custom else "accent"
+        li.effect = self.li_effect.currentText()
+        li.darkmount = self.li_darkmount.isChecked()
+        li.openrgb = self.li_openrgb.isChecked()
         self.an_preview.show_theme(t)

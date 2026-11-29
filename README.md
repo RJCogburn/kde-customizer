@@ -24,11 +24,14 @@ From about seven palette colors, one theme spec generates:
   installing asks for the admin password once, and again only when it changes
 - a **boot splash** (Plymouth: theme name, progress bar and the disk-unlock prompt in your palette; opt-in,
   installing rebuilds the initramfs)
+- the **boot menu** before it (opt-in): Limine's or GRUB's menu in your colors, with the theme name and optionally
+  the wallpaper (same admin password prompt; it tells you how to go back)
 - a **splash screen** (theme name and a progress bar over a palette gradient or your dimmed wallpaper)
 - a **window decoration** (Aurorae title bars in your palette: corner radius, title height, symbol or
   colored-dot buttons)
 - a **global theme** package (icons, cursors, app style, window decoration, splash)
-- a **panel layout**: position, size, floating or dock-style, and widget order
+- a **panel layout**: position, size, floating or dock-style, and widget order, with panels on any of your
+  monitors; other monitors can have **their own wallpaper**
 - a matching **Konsole** color scheme and profile
 - **system sounds** (opt-in): a sound theme synthesized to fit the palette (login, notifications, warnings,
   errors, devices, battery, trash, screenshots) in a soft, crisp, retro or ambient voice, or your own sound files
@@ -36,9 +39,15 @@ From about seven palette colors, one theme spec generates:
   minimize and desktop-switch effects, wobbly windows and the overall animation speed
 - an **animated wallpaper** (opt-in): drifting aurora clouds, rising particles, a scanning grid or rolling waves
   in your colors; it follows light/dark switching and stands still under maximized windows
+- a **wallpaper through the day** (opt-in): a picture for dawn, day, dusk and night, faded into each other at
+  the times you set
+- **keyboard and RGB lighting** (opt-in): a be quiet! Dark Mount keyboard (`darkmount`) and everything OpenRGB
+  drives, in the accent or any color, steady, breathing or as a wave; switches with light/dark
 - matching **kitty, Alacritty, WezTerm, Ghostty and VS Code** themes (where installed; your configs are kept, and
   switched-off apps are restored)
 - matching **Kate / KWrite / KDevelop, Neovim, Helix and JetBrains** editor themes (where installed)
+- matching **Discord** (Vesktop, Vencord, BetterDiscord), **Spotify** (Spicetify), **Obsidian** and **Telegram**
+  themes, and a **Starship** prompt palette and **fastfetch** colors (where installed)
 - the **lock screen** (opt-in): the theme's picture, the animated wallpaper or the palette color behind it, clock,
   media controls, and when it locks
 - matching **Firefox** (and LibreWolf) and **Thunderbird**: toolbars, tabs, address bar and menus, through each
@@ -48,10 +57,13 @@ From about seven palette colors, one theme spec generates:
   can have a second picture for the other version
 - a **wallpaper** rendered in your palette by your local image AI (optional)
 - matching **GNOME / GTK 4 apps** (libadwaita colors in `~/.config/gtk-4.0`; optionally for Flatpak apps too)
-- **fonts**, title-bar buttons and any raw KDE setting (`[tweaks]`)
+- **fonts**, title-bar buttons and any raw KDE setting (`[tweaks]`); fonts from the free Google Fonts collection
+  travel with the theme and are installed on computers that don't have them
 - with several monitors, a **panel keeper** (a setting of your computer, not of a theme): when a sleeping monitor
   disconnects and Plasma moves its panel to another screen, the panel goes back once the monitor returns
-  (`kdec panel-keeper on`, or Panels › Multiple monitors)
+  (`kdec panel-keeper on`, or Panels › Multiple monitors). Windows need no help: KWin puts them back itself
+- a **theme playlist** (a setting of your computer): your themes take turns every hour, day or week
+  (`kdec playlist`, or the start page)
 - a standalone **`install.sh`**, so a built theme can be shared and installed without this tool, which also
   saves a **restore point** first: one command puts your previous desktop back
 
@@ -106,6 +118,13 @@ dropping a `.tar.gz` someone exported on the window) unpacks it into your themes
 then rebuilds it here, so the archive's own script never runs. **Setup check** lists which optional parts
 work on your computer (Kvantum, Plymouth, a login manager, the image AI…) with the install command for your
 distribution. If the app closed without saving, the start page offers to **Recover** your changes.
+
+**Theme gallery…** lists themes other people made (`kdec gallery` on the command line); Install downloads the
+theme file and its wallpaper into your themes folder and opens it, nothing runs until you Apply it. To add yours,
+see [CONTRIBUTING.md](CONTRIBUTING.md#share-a-theme-in-the-gallery). **Theme playlist…** picks the themes that take
+turns and how often. **Colors › Accessible version…** (`kdec accessible`) makes a new theme from the open one with
+stronger contrast (text 7:1), larger text and cursor, solid outlined panels and calmer motion. After an update the
+app shows **What's new** once.
 
 **Version and updates.** The version is in the window title, next to the name on the start page and on the
 toolbar's version button (**About**: what's new, and *Copy version info* for bug reports; `kdec --version` on the

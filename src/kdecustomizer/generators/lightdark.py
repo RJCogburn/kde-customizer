@@ -48,9 +48,12 @@ fi
 
 
 def follow_script() -> str:
-    """FOLLOW_SH + Firefox/Thunderbird profiles (they read the CSS at startup: the next start has the variant)."""
-    from . import mozilla
-    lines = [FOLLOW_SH.rstrip("\n"), mozilla.PROFILES_FN]
+    """FOLLOW_SH + keyboard/RGB lighting + Firefox/Thunderbird profiles (they read the CSS at startup: the next start
+    has the variant)."""
+    from . import lighting, mozilla
+    lines = [FOLLOW_SH.rstrip("\n"), lighting.LIGHT_FN,
+             'if [[ -f "$V/lighting" ]]; then read -r E H G < "$V/lighting"; kdec_light "$E" "$H" "$G"; fi',
+             mozilla.PROFILES_FN]
     for app in ("firefox", "thunderbird"):
         roots = " ".join(f'"{r}"' for r in mozilla.ROOTS[app])
         lines += [f"while IFS= read -r P; do put \"$V/{app}.css\" \"$P/chrome/{mozilla.FILE}\" || true; "

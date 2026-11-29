@@ -340,6 +340,9 @@ kdec icon-names [word] [--apps|--all --base B]   # icon names and what each is f
 kdec icons mytheme.toml --custom DIR       # your own icons (<icon-name>.svg|png) on top of the generated set
 kdec export mytheme.toml --store           # one file per part for store.kde.org + UPLOAD.md
 kdec panel-keeper on|off|status            # keep each panel on its own monitor (systemd user service)
+kdec playlist [add SPEC…|remove N|every hour|6h|day|week --at HH:MM|on|off|next]   # themes taking turns
+kdec gallery [NAME]                        # themes others shared: list / download into the themes folder
+kdec accessible mytheme.toml [out.toml]    # accessible version: 7:1 text, larger fonts/cursor, calmer motion
 kdec wallpaper mytheme.toml "idea"         # wallpaper in the palette via the local image AI
 QT_QPA_PLATFORM=offscreen pytest -q        # test suite (pip install -e '.[gui,test]')
 kdec ai-setup [--use KEY --model M --base-url U --command C --api-key K]   # which AIs are ready; choose one
@@ -392,6 +395,56 @@ design-system tokens) and older ones are set. Check in a real window: `dbus-run-
 `wallpaper.py`: prompt from the palette (`describe()` = color words), rendered at the SDXL size nearest the screen
 (`Backend.size`; Fooocus via `closest_ratio()` on "Aspect Ratios"), scaled/cropped to `screen_size()` (kscreen-doctor),
 saved as `<spec dir>/<slug>-wallpaper-<seed>.jpg`. GUI: "Make…" on the Desktop tab (uses the Icons tab's image AI).
+
+## Multiple monitors (`[[panels]] monitor`, `[screens] wallpaper_2..4`)
+Panels are created by layout.js on screen 0; `build.panel_monitor_lines()` (with `--layout`, last step: it restarts
+plasmashell) waits for them, maps the i-th lowest containment id to spec panel i, writes appletsrc `lastScreen`.
+Other monitors' pictures: bundled as `wallpapers/screen-N-<name>`, copied to `$DATA/wallpapers/<Slug>-screen-N-…`,
+set per desktop with `build.screen_wallpaper_js()`; restore points record each screen's image (`_SCREENS_JS`).
+Snapshot reads every screen's panels (monitor = lastScreen - lowest + 1) and images. Preview shows monitor 1 only.
+Checked in a nested `kwin_wayland --virtual --output-count 2` + its own plasmashell (fake systemctl that fails, so
+nothing reaches the real session). Windows: KWin 6.8 puts them back on a returning output itself (tested by
+disabling/enabling a virtual output with kscreen-doctor), so there is no window keeper.
+
+## Lighting (`[lighting]`)
+`generators/lighting.py`: `LIGHT_FN` (bash `kdec_light EFFECT HEX GRADIENT`) in install.sh and follow.sh (per variant
+`lighting` file). darkmount: the keyboard takes writes only from the oldest open hidraw session (NOT_ACTIVE
+otherwise), so darkmount-clock.service is paused around it; another holder (the Dark Mount app, a media controller,
+Wine) makes it fail with a message. OpenRGB: `--client` (running server) else direct. Tests guard both commands.
+
+## More apps, shell (`[apps] discord spotify obsidian telegram starship fastfetch`)
+`generators/moreapps.py` (Vesktop/Vencord/BetterDiscord themes dir + Vencord settings enabledThemes; Spicetify
+Themes/KDECustomizer color.ini + `spicetify apply`; Obsidian snippet per vault from obsidian.json + appearance.json;
+Telegram `.tdesktop-theme` zip to open by hand) — part `apps` (`--no-apps`). `generators/shell.py`: Starship palette
+`kde_customizer` (also overrides standard color names) edited into starship.toml with python3; fastfetch config only
+when absent or ours (`// kde-customizer` first line); in the terminals part; both files in restore.FILES.
+
+## Boot menu (`[boot_menu]`, opt-in)
+`generators/bootmenu.py` → `build/<Slug>/bootmenu/` + apply.sh (root, in the same pkexec as login/boot; stamp key
+`bootmenu`, flag BOOT). Limine: block between `# BEGIN/END kde-customizer` at the top of limine.conf (option names
+and formats from /usr/share/doc/limine/CONFIG.md: term_background is TTRRGGBB, colours RRGGBB), wallpaper copied
+next to it. GRUB: themes/kdec-<slug>/ (theme.txt + select_*.png), GRUB_THEME in /etc/default/grub, grub-mkconfig.
+Test with KDEC_BOOT_ROOT. Not checked on a real boot (needs root + reboot).
+
+## Wallpaper through the day (`[day_wallpaper]`)
+`generators/daywallpaper.py`: KPackage `org.kdecustomizer.day` (pictures inside, `slots` [name, minute, file] in
+main.qml, 1-minute Timer, 4 s crossfade); not with `[live_wallpaper]`. Test: the QML with WallpaperItem → Item in a
+QQuickView (SizeRootObjectToView); the real file compiles with /usr/bin/python3's QQmlComponent.
+
+## Fonts that travel (`[fonts] bundle`, default on)
+`fontset.py`: families from [fonts] (minus COMMON) fetched from github.com/google/fonts (contents API, ofl/apache/ufl,
+variable fonts or Regular/Bold/Italic… first, ≤ 8 files, license file) into ~/.cache/kde-customizer/fonts/ (a
+`.missing` marker for a week), bundled in build/<Slug>/fonts/ + families.json; install.sh installs a family where
+`fc-match` doesn't resolve it. `KDEC_NO_FONT_DOWNLOAD=1` (set for every test) = cache only.
+
+## Machine-wide extras
+Theme playlist (`playlist.py`, `kdec playlist`, start page): playlist.json + kdec-playlist.timer (OnCalendar,
+Persistent) → `kdec playlist next` = build + install.sh --no-login --no-boot. Gallery (`gallery.py`, `gallery/` in
+this repo: index.json + <folder>/{theme.toml, preview.png, wallpaper}; only those files are downloaded, unsafe names
+refused, spec validated; `tests/test_gallery.py` checks every entry). Accessible version (`accessible.py`: AAA text,
+4.5:1 roles, +2 pt fonts, cursorSize 36 tweak, solid outlined Plasma, calmer animations). What's new
+(`gui/whats_new.py`: QSettings updates/seen_version; `updates.notes_since()`). The AppImage entrypoint must list
+every CLI command (`tests/test_playlist.py` checks).
 
 ## Roadmap
 Everything planned is built.

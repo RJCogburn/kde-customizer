@@ -150,10 +150,13 @@ thickness=36
 """)
     t = snapshot.take("X")
     assert t.wallpaper == str(pkg / "contents/images/big.png")
-    assert len(t.panels) == 1                       # only screen 0's
+    assert len(t.panels) == 2                       # every monitor's, first monitor first
     p = t.panels[0]
     assert (p.location, p.height, p.floating, p.alignment, p.length_mode) == ("top", 36, False, "left", "fit")
-    assert p.widgets == ["org.kde.plasma.kickoff", "org.kde.plasma.digitalclock"]
+    assert p.widgets == ["org.kde.plasma.kickoff", "org.kde.plasma.digitalclock"] and p.monitor == 1
+    assert (t.panels[1].monitor, t.panels[1].location, t.panels[1].widgets) == (2, "bottom",
+                                                                                ["org.kde.plasma.icontasks"])
+    assert t.screens.wallpaper_2 == ""              # screen 1's image doesn't exist
 
 
 def test_empty_desktop_gives_defaults():

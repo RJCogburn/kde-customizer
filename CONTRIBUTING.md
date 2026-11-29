@@ -14,6 +14,20 @@ Open an [issue](https://github.com/RJCogburn/kde-customizer/issues/new/choose) a
 
 Questions, theme showcases and ideas fit best in [Discussions](https://github.com/RJCogburn/kde-customizer/discussions).
 
+## Share a theme in the gallery
+
+The app's **Theme gallery** (start page, or `kdec gallery`) lists the themes in [`gallery/`](gallery/). To add yours:
+
+1. Make the theme in KDE Customizer and save it. Use your own wallpaper or one you may share (say where it's from in
+   the description).
+2. Add a folder `gallery/<your-theme>/` with its `theme.toml`, the wallpaper next to it (set `wallpaper = "<file>"`),
+   and a `preview.png` (640×400: the editor's preview — *Export › For the KDE Store* makes one).
+3. Add an entry to `gallery/index.json`: `folder`, `name`, `author`, `description`, `dark`, and `files` (the
+   `theme.toml` and the wallpaper).
+4. Open a pull request. CI checks that every gallery theme loads and is readable.
+
+Only those files are downloaded; the theme is built on each person's computer, so no scripts are shared.
+
 ## Working on the code
 
 ```sh

@@ -241,6 +241,73 @@ def _ai_provider(a):
     return prov, api_key
 
 
+def cmd_playlist(a) -> int:
+    """kdec playlist: themes taking turns on a schedule."""
+    from . import playlist
+    try:
+        if a.action == "add":
+            playlist.add(a.args)
+        elif a.action == "remove":
+            playlist.remove(int(a.args[0]) - 1)
+        elif a.action == "every":
+            d = playlist.load()
+            d["every"] = a.args[0]
+            if a.at:
+                d["at"] = a.at
+            playlist.save(d)
+        elif a.action == "on":
+            print(playlist.enable())
+            return 0
+        elif a.action == "off":
+            print(playlist.disable())
+            return 0
+        elif a.action == "next":
+            path, code = playlist.apply_next()
+            print(f"applied {path}" if path else "the playlist is empty")
+            return code
+    except (ValueError, RuntimeError, IndexError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print(playlist.status())
+    return 0
+
+
+def cmd_accessible(a) -> int:
+    """kdec accessible SPEC [OUT]: the accessible version of a theme as a new spec."""
+    from . import accessible
+    t = accessible.make(spec.load(a.spec))
+    out = Path(a.output) if a.output else Path(a.spec).with_name(f"{t.slug.lower()}.toml")
+    if out.exists() and not a.force:
+        print(f"{out} exists (use --force)", file=sys.stderr)
+        return 1
+    spec.save(t, out)
+    print(f"wrote {out}: {t.name}")
+    return 0
+
+
+def cmd_gallery(a) -> int:
+    """kdec gallery [NAME]: list the shared themes, or download one into the themes folder."""
+    from . import gallery, system
+    try:
+        entries = gallery.themes()
+        if not a.name:
+            for e in entries:
+                print(f"{e['folder']:<28} {e['name']}" + (f" — by {e['author']}" if e["author"] else "")
+                      + (f"\n{'':<28} {e['description']}" if e["description"] else ""))
+            print(f"\n{len(entries)} theme(s). Install one: kdec gallery NAME")
+            return 0
+        match = [e for e in entries if a.name.lower() in (e["folder"].lower(), e["name"].lower())]
+        if not match:
+            print(f"error: no theme {a.name!r} in the gallery (kdec gallery lists them)", file=sys.stderr)
+            return 1
+        path = gallery.install(match[0], system.themes_dir())
+    except gallery.GalleryError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print(f"saved {path}\nopen it with: kdec-gui {path!s}  (or apply: kdec apply {path!s})")
+    return 0
+
+
 def cmd_update(a) -> int:
     """kdec update [--check]: is there a newer version? Download it and replace this copy."""
     from . import __version__, updates
@@ -543,6 +610,26 @@ def main(argv: list[str] | None = None) -> int:
     s.set_defaults(fn=cmd_ai_guide)
 
     from .ai import PRESETS
+    s = sub.add_parser("playlist", help="themes taking turns on a schedule (a setting of this computer)")
+    s.add_argument("action", nargs="?", default="list",
+                   choices=["list", "add", "remove", "every", "on", "off", "next"],
+                   help="add SPEC…, remove N, every hour|6h|day|week [--at HH:MM], on, off, next (apply the next "
+                        "now), list")
+    s.add_argument("args", nargs="*")
+    s.add_argument("--at", help="time of day for every day/week (HH:MM)")
+    s.set_defaults(fn=cmd_playlist)
+
+    s = sub.add_parser("accessible", help="an accessible version of a theme: stronger contrast, larger text and "
+                                          "cursor, calmer motion")
+    s.add_argument("spec")
+    s.add_argument("output", nargs="?", help="where to write (default: <name>accessible.toml next to SPEC)")
+    s.add_argument("--force", action="store_true")
+    s.set_defaults(fn=cmd_accessible)
+
+    s = sub.add_parser("gallery", help="themes other people shared: list them, or download one (NAME)")
+    s.add_argument("name", nargs="?", help="folder or name of the theme to download into your themes folder")
+    s.set_defaults(fn=cmd_gallery)
+
     s = sub.add_parser("update", help="check for a new version, download it and replace this copy")
     s.add_argument("--check", action="store_true", help="only say whether there is one")
     s.set_defaults(fn=cmd_update)
