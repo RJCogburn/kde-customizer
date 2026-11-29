@@ -5,8 +5,10 @@ that user's `~/.config/kdeglobals` (colors, icons, fonts), `plasmarc` (Plasma st
 — the files System Settings' "Apply Plasma Settings" copies there — and anything under its `~/.local/share`.
 - Plasma Login: wallpaper in `/etc/plasmalogin.conf` `[Greeter][Wallpaper][<plugin>][General]`, images in
   `~plasmalogin/wallpapers/`.
-- SDDM (Breeze SDDM theme, from plasma-desktop): `/etc/sddm.conf.d/kde_settings.conf` `[Theme]` Current /
-  CursorTheme / Font; background + clock in the theme's `theme.conf.user` (what sddm-kcm writes).
+- SDDM: `/etc/sddm.conf.d/kde_settings.conf` `[Theme]` Current / CursorTheme / Font. `sddm_theme = "generated"`
+  (default): our own greeter theme (generators/sddmtheme.py, built into login/sddm/) copied to
+  /usr/share/sddm/themes/. `"breeze"`: the Breeze SDDM theme from plasma-desktop, background + clock in its
+  `theme.conf.user` (what sddm-kcm writes).
 
 Two scripts, both plain bash so built themes stay installable without this tool:
 - `apply.sh` (root, via pkexec): picks the display manager in use, stages the generated assets somewhere the
@@ -26,6 +28,7 @@ from pathlib import Path
 from ..color import parse
 from ..spec import Theme
 from . import colors as colors_gen
+from . import sddmtheme
 
 GREETER_USERS = ("plasmalogin", "sddm")
 SDDM_THEME = "breeze"
@@ -98,6 +101,59 @@ def greeter_script(theme: Theme, font_keys, qfont) -> str:
     return "\n".join(s) + "\n"
 
 
+def _sddm_lines(theme: Theme, wp: str | None, clock: str) -> list[str]:
+    """apply.sh's SDDM part: our generated greeter theme, or the Breeze SDDM theme recolored."""
+    q = shlex.quote
+    kde = '"$ROOT/etc/sddm.conf.d/kde_settings.conf"'
+    user = '"$THEME_DIR/theme.conf.user"'
+    sddm = [
+        'mkdir -p "$ROOT/etc/sddm.conf.d"',
+        _kw(kde, ["Theme"], "CursorTheme", theme.cursors_name),
+    ]
+    if theme.fonts.general:
+        from .konsole import _qfont
+        sddm.append(_kw(kde, ["Theme"], "Font", _qfont(theme.fonts.general)))
+    if theme.login_screen.sddm_theme == "generated":
+        own = sddmtheme.name(theme)
+        sddm += [
+            "# our own greeter theme (QtQuick only, no Plasma modules needed)",
+            f'OWN="$ROOT/usr/share/sddm/themes/{own}"',
+            'mkdir -p "$ROOT/usr/share/sddm/themes"',
+            'rm -rf "$OWN"',
+            f'cp -r "$DIR/login/sddm/{own}" "$OWN"',
+            'chmod -R u=rwX,go=rX "$OWN"',
+            _kw(kde, ["Theme"], "Current", own),
+            f"chmod 644 {kde}",
+        ]
+        return sddm
+    sddm += [
+        f'THEME_DIR="$ROOT/usr/share/sddm/themes/{SDDM_THEME}"',
+        'if [[ -d "$THEME_DIR" ]]; then',
+        "  " + _kw(kde, ["Theme"], "Current", SDDM_THEME),
+        "  " + _kw(user, ["General"], "showClock", clock),
+        "  " + _kw(user, ["General"], "color", theme.palette.background),
+    ]
+    if wp:
+        ext = Path(wp).suffix.lower()
+        sddm += [
+            f'  install -m 644 "$STAGE/wallpapers/"{q(wp)} "$THEME_DIR/kde-customizer-background{ext}"',
+            "  " + _kw(user, ["General"], "type", "image"),
+            f'  kwriteconfig6 --file {user} --group General --key background '
+            f'"/usr/share/sddm/themes/{SDDM_THEME}/kde-customizer-background{ext}"',
+        ]
+    else:
+        sddm.append("  " + _kw(user, ["General"], "type", "color"))
+    sddm += [
+        f"  chmod 644 {user}",
+        "else",
+        f'  echo "The {SDDM_THEME} SDDM theme is not installed (it comes with plasma-desktop): '
+        'set colors and cursors only."',
+        "fi",
+        f"chmod 644 {kde}",
+    ]
+    return sddm
+
+
 def root_script(theme: Theme) -> str:
     """apply.sh <build dir>: run as root."""
     q = shlex.quote
@@ -125,40 +181,7 @@ def root_script(theme: Theme) -> str:
                 _kw(plm_conf, ["Greeter", "Wallpaper", "org.kde.color", "General"], "Color", f"{r},{g},{b}")]
     plm.append(f"chmod 644 {plm_conf}")
 
-    kde = '"$ROOT/etc/sddm.conf.d/kde_settings.conf"'
-    user = '"$THEME_DIR/theme.conf.user"'
-    sddm = [
-        'mkdir -p "$ROOT/etc/sddm.conf.d"',
-        _kw(kde, ["Theme"], "CursorTheme", theme.cursors_name),
-    ]
-    if theme.fonts.general:
-        from .konsole import _qfont
-        sddm.append(_kw(kde, ["Theme"], "Font", _qfont(theme.fonts.general)))
-    sddm += [
-        f'THEME_DIR="$ROOT/usr/share/sddm/themes/{SDDM_THEME}"',
-        'if [[ -d "$THEME_DIR" ]]; then',
-        "  " + _kw(kde, ["Theme"], "Current", SDDM_THEME),
-        "  " + _kw(user, ["General"], "showClock", clock),
-        "  " + _kw(user, ["General"], "color", theme.palette.background),
-    ]
-    if wp:
-        ext = Path(wp).suffix.lower()
-        sddm += [
-            f'  install -m 644 "$STAGE/wallpapers/"{q(wp)} "$THEME_DIR/kde-customizer-background{ext}"',
-            "  " + _kw(user, ["General"], "type", "image"),
-            f'  kwriteconfig6 --file {user} --group General --key background '
-            f'"/usr/share/sddm/themes/{SDDM_THEME}/kde-customizer-background{ext}"',
-        ]
-    else:
-        sddm.append("  " + _kw(user, ["General"], "type", "color"))
-    sddm += [
-        f"  chmod 644 {user}",
-        "else",
-        f'  echo "The {SDDM_THEME} SDDM theme is not installed (it comes with plasma-desktop): '
-        'set colors and cursors only."',
-        "fi",
-        f"chmod 644 {kde}",
-    ]
+    sddm = _sddm_lines(theme, wp, clock)
     ind = lambda lines: ["  " + x for x in lines]   # noqa: E731
 
     s = [

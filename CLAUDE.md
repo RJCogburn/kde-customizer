@@ -99,8 +99,16 @@ Two greeters, picked at install time from `display-manager.service` (else whiche
   `plasmalogin` (home `/var/lib/plasmalogin`); wallpaper in `/etc/plasmalogin.conf`
   `[Greeter][Wallpaper][<plugin>][General]`, images in `~plasmalogin/wallpapers/`.
   Source: invent.kde.org/plasma/plasma-login-manager (`src/frontend/kcm/`).
-- SDDM (`sddm`, home `/var/lib/sddm`), Breeze SDDM theme from plasma-desktop: `/etc/sddm.conf.d/kde_settings.conf`
-  `[Theme]` Current/CursorTheme/Font; `type`/`color`/`background`/`showClock` in
+- SDDM (`sddm`, home `/var/lib/sddm`): `/etc/sddm.conf.d/kde_settings.conf` `[Theme]` Current/CursorTheme/Font.
+  `[login_screen] sddm_theme = "generated"` (default): `generators/sddmtheme.py` → `build/<Slug>/login/sddm/
+  kdec-<slug>/` (metadata.desktop, theme.conf, Main.qml, background.<ext>), copied to /usr/share/sddm/themes/ and
+  made `Current`. QtQuick + `SddmComponents` (TextConstants = SDDM's translated strings) only, so no Plasma modules
+  needed; colors baked in; one view per screen, form on `primaryScreen` only; a QML error makes SDDM show its
+  built-in fallback (nobody is locked out). Test: `tests/sddm_mock.py` renders it offscreen with stand-ins for
+  `sddm`/`userModel`/`sessionModel`/`keyboard`; for the real greeter, unpack Arch's sddm package in a temp dir and run
+  `QML_IMPORT_PATH=<pkg>/usr/lib/qt6/qml <pkg>/usr/bin/sddm-greeter-qt6 --test-mode --theme <dir>` inside
+  `kwin_wayland --virtual` (CI's `login-test` does it on Xvfb). Also a KDE Store part ("SDDM Login Themes").
+  `"breeze"`: the Breeze SDDM theme from plasma-desktop: `type`/`color`/`background`/`showClock` in
   `/usr/share/sddm/themes/breeze/theme.conf.user` (wallpaper copied next to it). Source: plasma/sddm-kcm.
 Both greeters read their user's `~/.config/{kdeglobals,plasmarc,kcminputrc}` and `~/.local/share`.
 `generators/loginscreen.py` → `build/<Slug>/login/apply.sh` (root: detects the DM, stages assets, `runuser`s
@@ -304,7 +312,7 @@ design-system tokens) and older ones are set. Check in a real window: `dbus-run-
 saved as `<spec dir>/<slug>-wallpaper-<seed>.jpg`. GUI: "Make…" on the Desktop tab (uses the Icons tab's image AI).
 
 ## Roadmap
-Everything planned is built. Ideas: SDDM themes for distros without Plasma Login.
+Everything planned is built.
 
 ## Packaging / releases
 `packaging/appimage/build.sh` (python-appimage -> `trim-runtime.sh` -> AppImage; leaves `build/appdir`) then

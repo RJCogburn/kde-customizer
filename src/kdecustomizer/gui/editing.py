@@ -43,6 +43,7 @@ class Editing:
         self.l_generate.setChecked(t.login_screen.generate)
         self.l_background.setCurrentText(t.login_screen.background)
         self.l_clock.setChecked(t.login_screen.clock)
+        self.l_sddm.setCurrentText(t.login_screen.sddm_theme)
         self._login_generate_toggled(t.login_screen.generate)
         self.c_generate.setChecked(t.cursorset.generate)
         self.c_base.setCurrentText(t.cursorset.base)
@@ -103,6 +104,7 @@ class Editing:
         t.login_screen.generate = self.l_generate.isChecked()
         t.login_screen.background = self.l_background.currentText()
         t.login_screen.clock = self.l_clock.isChecked()
+        t.login_screen.sddm_theme = self.l_sddm.currentText()
         t.cursorset.generate = self.c_generate.isChecked()
         t.cursorset.base = self.c_base.currentText().strip() or "breeze_cursors"
         t.cursorset.fill = self.c_fill.currentText()

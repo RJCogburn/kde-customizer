@@ -132,12 +132,13 @@ jobs:
           plymouth quit || true
           sleep 1
           grep -iE "script|error" shots/plymouthd.log | grep -iv "no error" | tail -20 || true
-          ! grep -iE "parse error|script error|syntax error" shots/plymouthd.log
+          if grep -iE "parse error|script error|syntax error" shots/plymouthd.log; then exit 1; fi
           # our theme (not the distribution default) was the one loaded, by the script plugin
           grep "Loading boot splash theme" shots/plymouthd.log
           grep -q "Loading boot splash theme '.*kdec-midnight/kdec-midnight.plymouth'" shots/plymouthd.log
           # it really drew something: the X11 renderer opened, and every screenshot has more than one color
-          grep -q "renderers/x11.so" shots/plymouthd.log && ! grep -q 'Could not load module "/usr/lib/plymouth/renderers/x11.so"' shots/plymouthd.log
+          grep -q "renderers/x11.so" shots/plymouthd.log
+          if grep -q 'Could not load module "/usr/lib/plymouth/renderers/x11.so"' shots/plymouthd.log; then exit 1; fi
           for f in shots/*.png; do n=$(identify -format %k "$f"); echo "$f: $n colors"; test "$n" -gt 1; done
       - uses: actions/upload-artifact@v7
         if: always()
@@ -151,7 +152,7 @@ jobs:
     container: archlinux:latest
     steps:
       - name: SDDM + tools
-        run: pacman -Syu --noconfirm --needed sddm kconfig python pyside6 util-linux
+        run: pacman -Syu --noconfirm --needed sddm kconfig python pyside6 util-linux xorg-server-xvfb xorg-xwd imagemagick ttf-dejavu
       - uses: actions/checkout@v7
       - name: Theme the SDDM login screen
         run: |
@@ -174,6 +175,30 @@ jobs:
           printf 'P3\n2 2\n255\n20 21 31 20 21 31 139 124 246 139 124 246\n' > /tmp/wall.ppm
           sed -i 's#^konsole = true#konsole = true\nwallpaper = "/tmp/wall.ppm"#' /tmp/t.toml
           QT_QPA_PLATFORM=offscreen PYTHONPATH=src python3 -m kdecustomizer.cli build /tmp/t.toml -o /tmp/b | tail -1
+          # default: our own generated SDDM theme
+          bash /tmp/b/Midnight/login/apply.sh /tmp/b/Midnight
+          cat /etc/sddm.conf.d/kde_settings.conf
+          grep -q '^Current=kdec-midnight' /etc/sddm.conf.d/kde_settings.conf
+          grep -q '^CursorTheme=Midnight-Cursors' /etc/sddm.conf.d/kde_settings.conf
+          test -f /usr/share/sddm/themes/kdec-midnight/Main.qml
+          test -f /usr/share/sddm/themes/kdec-midnight/background.ppm
+          # SDDM's real greeter loads it (test mode, on Xvfb) without QML errors, and draws more than one color
+          Xvfb :99 -screen 0 1280x800x24 & sleep 2
+          mkdir -p shots
+          DISPLAY=:99 QT_QPA_PLATFORM=xcb sddm-greeter-qt6 --test-mode --theme /usr/share/sddm/themes/kdec-midnight \
+            > shots/greeter.log 2>&1 &
+          greeter=$!
+          sleep 6
+          xwd -root -display :99 | magick xwd:- shots/sddm-greeter.png
+          kill "$greeter" || true
+          cat shots/greeter.log
+          # (`! grep` would never fail the step under set -e)
+          if grep -E "Main\.qml:[0-9]+|module .* is not installed|is not a type" shots/greeter.log; then exit 1; fi
+          n=$(magick identify -format %k shots/sddm-greeter.png); echo "$n colors"; test "$n" -gt 50
+          # the Breeze SDDM theme, recolored (sddm_theme = "breeze")
+          sed -i 's/^\[login_screen\]$/[login_screen]\nsddm_theme = "breeze"/' /tmp/t.toml
+          grep -q '^sddm_theme = "breeze"' /tmp/t.toml
+          QT_QPA_PLATFORM=offscreen PYTHONPATH=src python3 -m kdecustomizer.cli build /tmp/t.toml -o /tmp/b | tail -1
           bash /tmp/b/Midnight/login/apply.sh /tmp/b/Midnight
           cat /etc/sddm.conf.d/kde_settings.conf /usr/share/sddm/themes/breeze/theme.conf.user
           grep -q '^Current=breeze' /etc/sddm.conf.d/kde_settings.conf
@@ -186,6 +211,11 @@ jobs:
           test -d /var/lib/sddm/.local/share/icons/Midnight-Cursors
           test -d /var/lib/sddm/.local/share/plasma/desktoptheme/Midnight
           test "$(stat -c %U /var/lib/sddm/.config/kdeglobals)" = sddm
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: sddm-greeter-shots
+          path: shots/
 
   install-test:
     needs: build

@@ -12,7 +12,7 @@ from pathlib import Path
 from . import cursorset, iconset
 from .generators import (
     apps, aurorae, bootsplash, colors, gtk, konsole, kvantum, layout, lightdark, lookandfeel, loginscreen, mozilla,
-    plasmastyle, restore, splash,
+    plasmastyle, restore, sddmtheme, splash,
 )
 from .spec import Theme, save
 
@@ -154,6 +154,13 @@ def build(theme: Theme, out_root: str | Path = "build") -> Path:
                            ("apply.sh", loginscreen.root_script(theme))]:
             (out / "login" / name).write_text(text)
             (out / "login" / name).chmod(0o755)
+        if theme.login_screen.sddm_theme == "generated":
+            sd = out / "login" / "sddm" / sddmtheme.name(theme)
+            sd.mkdir(parents=True)
+            for name, text in sddmtheme.files(theme).items():
+                (sd / name).write_text(text)
+            if bg := sddmtheme.background_file(theme):
+                shutil.copy2(Path(theme.wallpaper).expanduser(), sd / bg)
 
     if theme.boot_splash.generate:
         bdir = out / "boot" / bootsplash.name(theme)
