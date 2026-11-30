@@ -5,6 +5,8 @@ What changed in each release of KDE Customizer. Downloads for every version are 
 
 ## Unreleased
 
+## 0.1.35 — 2026-11-29
+
 - **Share in the gallery** (Export menu, `kdec gallery --share`): with the GitHub CLI signed in it opens the pull
   request for you; otherwise it saves the folder and opens a pre-filled "Theme for the gallery" form.
 - **Crash reports:** an unexpected error shows what happened, is logged (`~/.local/state/kde-customizer/crash.log`)
