@@ -76,11 +76,19 @@ def render(theme: Theme, previews_dir: Path) -> bool:
         app = QApplication(["kdec", "-platform", "offscreen"])     # command line: draw without a window
     if not isinstance(app, QApplication) or QThread.currentThread() is not app.thread():
         return False
+    from . import screenshots
     from .gui.preview import Preview
     pv = Preview()
     pv.resize(1920, 1200)                   # the 1280x800 canvas at 1.5x, then cut to 16:9
     pv.show_theme(theme)
     full = pv.grab().toImage()
+    shot = screenshots.path_for(getattr(theme, "_path", None))
+    if shot:                                # a real screenshot of it: that, cut to 16:9
+        from PySide6.QtGui import QImage
+        img = QImage(str(shot))
+        if not img.isNull():
+            img = img.scaled(1920, 1200, Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
+            full = img.copy((img.width() - 1920) // 2, (img.height() - 1200) // 2, 1920, 1200)
     # cut to 16:9 on the side without panels, so the theme's panels stay whole
     edges = {pnl.location for pnl in theme.panels if pnl.monitor == 1}
     spare = full.height() - 1080
@@ -96,3 +104,30 @@ def render(theme: Theme, previews_dir: Path) -> bool:
         w, h, Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
     lock.copy((lock.width() - w) // 2, (lock.height() - h) // 2, w, h).save(str(previews_dir / "lockscreen.png"))
     return True
+
+
+def gallery_png(theme: Theme) -> bytes | None:
+    """The 640x400 picture of the theme for the gallery (its real screenshot when it has one, else the editor's
+    preview), or None without PySide6."""
+    from . import screenshots
+    shot = screenshots.path_for(getattr(theme, "_path", None))
+    if shot and (png := screenshots.scaled_png(shot, 640, 400)):
+        return png
+    try:
+        from PySide6.QtCore import QBuffer, QIODevice, QThread, Qt
+        from PySide6.QtGui import QGuiApplication
+        from PySide6.QtWidgets import QApplication
+    except ImportError:
+        return None
+    app = QGuiApplication.instance() or QApplication(["kdec", "-platform", "offscreen"])
+    if not isinstance(app, QApplication) or QThread.currentThread() is not app.thread():
+        return None
+    from .gui.preview import Preview
+    pv = Preview()
+    pv.resize(1280, 800)
+    pv.show_theme(theme)
+    img = pv.grab().scaled(640, 400, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+    buf = QBuffer()
+    buf.open(QIODevice.WriteOnly)
+    img.save(buf, "PNG")
+    return bytes(buf.data())

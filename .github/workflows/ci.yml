@@ -39,3 +39,17 @@ jobs:
             python -m kdecustomizer.cli build "$spec" -o "$out" | tail -1
             for sh in $(find "$out" -name '*.sh'); do bash -n "$sh"; done
           done
+
+  # The Flatpak (packaging/flatpak/): built in Flathub's KDE builder image; the bundle is an artifact.
+  flatpak:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:kde-6.10
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v7
+      - uses: flathub-infra/flatpak-github-actions/flatpak-builder@master
+        with:
+          bundle: kde-customizer.flatpak
+          manifest-path: packaging/flatpak/io.github.RJCogburn.KDECustomizer.yml
+          cache-key: flatpak-builder-${{ github.sha }}

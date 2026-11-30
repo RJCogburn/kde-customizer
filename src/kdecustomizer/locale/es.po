@@ -1,0 +1,164 @@
+# KDE Customizer — es translation
+msgid ""
+msgstr ""
+"Project-Id-Version: kde-customizer\n"
+"PO-Revision-Date: 2026-11-29 00:00+0000\n"
+"Last-Translator: kde-customizer contributors\n"
+"Language-Team: es\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Theme"
+msgstr "Tema"
+
+msgid "Colors"
+msgstr "Colores"
+
+msgid "Desktop"
+msgstr "Escritorio"
+
+msgid "Icons"
+msgstr "Iconos"
+
+msgid "Panels"
+msgstr "Paneles"
+
+msgid "Fonts"
+msgstr "Fuentes"
+
+msgid "Effects"
+msgstr "Efectos"
+
+msgid "Tweaks"
+msgstr "Ajustes"
+
+msgid "Start"
+msgstr "Inicio"
+
+msgid "Recent themes, starting points and installed themes"
+msgstr "Temas recientes, puntos de partida y temas instalados"
+
+msgid "New"
+msgstr "Nuevo"
+
+msgid "Open…"
+msgstr "Abrir…"
+
+msgid "From Desktop"
+msgstr "Desde el escritorio"
+
+msgid "Start a theme from your current desktop: colors, styles, fonts, panels and wallpaper"
+msgstr "Crear un tema a partir de tu escritorio actual: colores, estilos, fuentes, paneles y fondo de pantalla"
+
+msgid "Save"
+msgstr "Guardar"
+
+msgid "Save As…"
+msgstr "Guardar como…"
+
+msgid "Undo"
+msgstr "Deshacer"
+
+msgid "Undo the last change (Ctrl+Z)"
+msgstr "Deshacer el último cambio (Ctrl+Z)"
+
+msgid "Redo"
+msgstr "Rehacer"
+
+msgid "Redo (Ctrl+Shift+Z)"
+msgstr "Rehacer (Ctrl+Mayús+Z)"
+
+msgid "Build"
+msgstr "Generar"
+
+msgid "Write theme files to build/"
+msgstr "Escribir los archivos del tema en build/"
+
+msgid "Export…"
+msgstr "Exportar…"
+
+msgid "Pack a shareable .tar.gz with the wallpaper (the arrow: for the KDE Store)"
+msgstr "Empaquetar un .tar.gz para compartir con el fondo de pantalla (la flecha: para la KDE Store)"
+
+msgid "Replace panels"
+msgstr "Reemplazar paneles"
+
+msgid "Apply to desktop"
+msgstr "Aplicar al escritorio"
+
+msgid "Build, install and apply to your live desktop (you get 20 seconds to keep or undo it)"
+msgstr "Generar, instalar y aplicar a tu escritorio (tienes 20 segundos para conservarlo o deshacerlo)"
+
+msgid "Undo Apply"
+msgstr "Deshacer aplicación"
+
+msgid "Installed…"
+msgstr "Instalados…"
+
+msgid "See and remove the themes kde-customizer has installed"
+msgstr "Ver y quitar los temas que instaló kde-customizer"
+
+msgid "Make a complete Plasma theme (colors, panels, icons, cursors, title bars, login screen and more) from one set of colors. Start from one of these, or from scratch."
+msgstr "Crea un tema completo de Plasma (colores, paneles, iconos, cursores, barras de título, pantalla de inicio de sesión y más) a partir de un conjunto de colores. Empieza con uno de estos o desde cero."
+
+msgid "Recent themes"
+msgstr "Temas recientes"
+
+msgid "Starting points"
+msgstr "Puntos de partida"
+
+msgid "New theme"
+msgstr "Tema nuevo"
+
+msgid "Start from the default colors"
+msgstr "Empezar con los colores predeterminados"
+
+msgid "From my desktop"
+msgstr "Desde mi escritorio"
+
+msgid "Start from what your desktop looks like now: colors, styles, fonts, panels and wallpaper"
+msgstr "Empezar con el aspecto actual de tu escritorio: colores, estilos, fuentes, paneles y fondo de pantalla"
+
+msgid "From a picture…"
+msgstr "Desde una imagen…"
+
+msgid "Pick an image (a photo, artwork, a wallpaper): the theme takes its colors and uses it as the wallpaper"
+msgstr "Elige una imagen (una foto, una ilustración, un fondo): el tema toma sus colores y la usa como fondo de pantalla"
+
+msgid "Open a theme file (.toml) — or drop one, or a shared .tar.gz, on this window"
+msgstr "Abrir un archivo de tema (.toml), o soltar uno, o un .tar.gz compartido, en esta ventana"
+
+msgid "Theme gallery…"
+msgstr "Galería de temas…"
+
+msgid "Browse themes other people made and install one"
+msgstr "Ver temas creados por otras personas e instalar uno"
+
+msgid "Theme playlist…"
+msgstr "Lista de temas…"
+
+msgid "Let your themes take turns: a different one every day, hour or week"
+msgstr "Tus temas se turnan: uno distinto cada día, cada hora o cada semana"
+
+msgid "Sync themes…"
+msgstr "Sincronizar temas…"
+
+msgid "Have your themes on every computer: a synced folder or a git repository"
+msgstr "Ten tus temas en todos tus equipos: una carpeta sincronizada o un repositorio git"
+
+msgid "Install a shared theme…"
+msgstr "Instalar un tema compartido…"
+
+msgid "Install a theme someone exported for you (.tar.gz)"
+msgstr "Instalar un tema que alguien exportó para ti (.tar.gz)"
+
+msgid "Installed themes…"
+msgstr "Temas instalados…"
+
+msgid "Setup check"
+msgstr "Comprobar la configuración"
+
+msgid "Which optional parts work on this computer, and how to install the ones that don't"
+msgstr "Qué partes opcionales funcionan en este equipo y cómo instalar las que faltan"

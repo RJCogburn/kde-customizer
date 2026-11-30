@@ -104,7 +104,11 @@ def _owner(path: str) -> str | None:
 
 
 def kind(prefix: str | Path | None = None, here: str | None = None) -> str:
-    """"appimage" | "tarball" | "deb" | "rpm" | "arch" | "source" (a checkout, `pip install -e`) | "pip"."""
+    """"flatpak" | "appimage" | "tarball" | "deb" | "rpm" | "arch" | "source" (a checkout, `pip install -e`) |
+    "pip"."""
+    from . import hostbridge
+    if hostbridge.in_flatpak():
+        return "flatpak"
     if os.environ.get("APPIMAGE"):
         return "appimage"
     if self_managed(prefix):
@@ -116,7 +120,7 @@ def kind(prefix: str | Path | None = None, here: str | None = None) -> str:
     return {"pacman": "arch", "dpkg": "deb", "rpm": "rpm"}.get(owner or "", "pip")
 
 
-KIND_NAMES = {"appimage": "AppImage", "tarball": "tarball", "deb": ".deb package", "rpm": ".rpm package",
+KIND_NAMES = {"flatpak": "Flatpak", "appimage": "AppImage", "tarball": "tarball", "deb": ".deb package", "rpm": ".rpm package",
               "arch": "Arch package", "source": "from source", "pip": "pip install"}
 
 
@@ -131,7 +135,8 @@ def asset_for(k: str, version: str) -> str | None:
 
 def how(k: str) -> str:
     """For installs we don't replace ourselves: what to do instead."""
-    return {"source": "this copy runs from source: update it with `git pull` (then `pip install -e .` if needed)",
+    return {"flatpak": "Flatpak keeps it up to date: Discover's Updates, or `flatpak update`",
+            "source": "this copy runs from source: update it with `git pull` (then `pip install -e .` if needed)",
             "pip": "update it the way you installed it, e.g. `pip install -U kde-customizer`"}.get(k, "")
 
 

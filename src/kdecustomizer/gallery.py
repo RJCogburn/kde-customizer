@@ -81,3 +81,116 @@ def install(entry: dict, dest_root: Path, base: str = BASE, timeout: float = 30)
         shutil.rmtree(dest, ignore_errors=True)
         raise GalleryError(f"{entry['name']}: the theme file isn't valid ({e})") from None
     return dest / "theme.toml"
+
+
+# ---- sharing a theme in the gallery ---------------------------------------------------------------------------
+
+REPO = "RJCogburn/kde-customizer"
+ISSUE_URL = f"https://github.com/{REPO}/issues/new?template=theme_submission.yml"
+
+
+def folder_for(theme) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", theme.name.lower()).strip("-") or "theme"
+
+
+def package(theme, dest: Path, preview: bytes | None = None) -> tuple[Path, dict]:
+    """The gallery folder for `theme` in dest/<folder>/ (theme.toml pointing at its bundled wallpaper, the wallpaper,
+    preview.png) and its index.json entry."""
+    import copy
+    import shutil
+    from . import spec
+    t = copy.deepcopy(theme)
+    folder = folder_for(t)
+    d = Path(dest) / folder
+    if d.exists():
+        shutil.rmtree(d)
+    d.mkdir(parents=True)
+    files = ["theme.toml"]
+    if t.wallpaper and Path(t.wallpaper).expanduser().is_file():
+        src = Path(t.wallpaper).expanduser()
+        name = "wallpaper" + src.suffix.lower()
+        shutil.copy2(src, d / name)
+        t.wallpaper = str(d / name)
+        files.append(name)
+    else:
+        t.wallpaper = ""
+    # local-only parts don't travel: own icon/sound folders, other monitors' and time-of-day pictures
+    t.iconset.signature_dir = t.iconset.custom_dir = t.sounds.custom_dir = t.light_dark.wallpaper = ""
+    for n in (2, 3, 4):
+        setattr(t.screens, f"wallpaper_{n}", "")
+    for s in ("dawn", "day", "dusk", "night"):
+        setattr(t.day_wallpaper, s, "")
+    t.day_wallpaper.generate = t.day_wallpaper.generate and bool(t.wallpaper)
+    spec.save(t, d / "theme.toml")
+    if preview:
+        (d / "preview.png").write_bytes(preview)
+    entry = {"folder": folder, "name": t.name, "author": t.author, "description": t.description,
+             "dark": t.dark, "files": files}
+    return d, entry
+
+
+def _gh(*args: str, input: str | None = None) -> str:
+    import subprocess
+    r = subprocess.run(["gh", *args], capture_output=True, text=True, input=input, timeout=120)
+    if r.returncode:
+        raise GalleryError(f"gh {args[0]} {args[1] if len(args) > 1 else ''}: {(r.stderr or r.stdout).strip()[-300:]}")
+    return r.stdout
+
+
+def can_open_pr() -> bool:
+    """The GitHub CLI is installed and signed in."""
+    import shutil
+    import subprocess
+    if not shutil.which("gh"):
+        return False
+    return subprocess.run(["gh", "auth", "status"], capture_output=True, timeout=30).returncode == 0
+
+
+def open_pr(folder: Path, entry: dict, log=lambda s: None) -> str:
+    """Fork the repository (if needed), commit the theme's folder + its index.json entry to a new branch of the fork
+    through the GitHub API, open the pull request. Returns its URL."""
+    import base64
+    user = _gh("api", "user", "--jq", ".login").strip()
+    log("making your copy (fork) of the repository")
+    if user.lower() != REPO.split("/")[0].lower():
+        _gh("repo", "fork", REPO, "--clone=false")
+    fork = f"{user}/{REPO.split('/')[1]}"
+    for _ in range(10):                 # a new fork takes a moment
+        try:
+            base = _gh("api", f"repos/{REPO}/git/ref/heads/main", "--jq", ".object.sha").strip()
+            _gh("api", f"repos/{fork}", "--jq", ".full_name")
+            break
+        except GalleryError:
+            import time
+            time.sleep(3)
+    branch = f"gallery-{entry['folder']}"
+    log(f"creating the branch {branch}")
+    try:
+        _gh("api", "-X", "POST", f"repos/{fork}/git/refs", "-f", f"ref=refs/heads/{branch}", "-f", f"sha={base}")
+    except GalleryError:
+        _gh("api", "-X", "PATCH", f"repos/{fork}/git/refs/heads/{branch}", "-f", f"sha={base}", "-F", "force=true")
+
+    def put(path: str, data: bytes, message: str):
+        sha = ""
+        try:
+            sha = _gh("api", f"repos/{fork}/contents/{path}?ref={branch}", "--jq", ".sha").strip()
+        except GalleryError:
+            pass
+        body = {"message": message, "branch": branch, "content": base64.b64encode(data).decode()}
+        if sha:
+            body["sha"] = sha
+        _gh("api", "-X", "PUT", f"repos/{fork}/contents/{path}", "--input", "-", input=json.dumps(body))
+
+    for f in sorted(folder.iterdir()):
+        log(f"uploading {f.name}")
+        put(f"gallery/{entry['folder']}/{f.name}", f.read_bytes(), f"Gallery: {entry['name']} ({f.name})")
+    index = json.loads(base64.b64decode(_gh("api", f"repos/{fork}/contents/gallery/index.json?ref={branch}",
+                                            "--jq", ".content")))
+    index["themes"] = [e for e in index.get("themes", []) if e.get("folder") != entry["folder"]] + [entry]
+    put("gallery/index.json", (json.dumps(index, indent=1) + "\n").encode(), f"Gallery: add {entry['name']}")
+    log("opening the pull request")
+    return _gh("pr", "create", "--repo", REPO, "--head", f"{user}:{branch}", "--base", "main",
+               "--title", f"Gallery: {entry['name']}",
+               "--body", f"Adds **{entry['name']}** to the theme gallery"
+                         + (f" — {entry['description']}" if entry["description"] else "")
+                         + ".\n\nSent from KDE Customizer's *Share in the gallery*.").strip().splitlines()[-1]

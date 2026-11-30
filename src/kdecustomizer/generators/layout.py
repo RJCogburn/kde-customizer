@@ -28,4 +28,28 @@ def generate(theme: Theme, reset: bool = True) -> str:
         ]
         for w in p.widgets:
             js.append(f"{v}.addWidget({json.dumps(w)});")
+    js += desktop_widgets_js(theme)
     return "\n".join(js) + "\n"
+
+
+def desktop_widgets_js(theme: Theme) -> list[str]:
+    """[desktop_widgets]: a column of widgets on the first monitor's desktop (same kinds removed first)."""
+    from ..spec import DesktopWidgets
+    dw = theme.desktop_widgets
+    if not dw.widgets:
+        return []
+    items = [list(DesktopWidgets.WIDGETS[w]) for w in dw.widgets]
+    return [
+        "(function () {",
+        f"  var items = {json.dumps(items)};",
+        "  var plugins = items.map(function (i) { return i[0]; });",
+        "  var d = desktops().filter(function (x) { return x.screen == 0; })[0] || desktops()[0];",
+        "  d.widgets().forEach(function (w) { if (plugins.indexOf(w.type) >= 0) w.remove(); });",
+        "  var g = screenGeometry(0), y = 80, m = 40;",
+        "  items.forEach(function (i) {",
+        f"    var x = {'m' if dw.side == 'left' else 'g.width - i[1] - m'};",
+        "    d.addWidget(i[0], x, y, i[1], i[2]);",
+        "    y += i[2] + 24;",
+        "  });",
+        "})();",
+    ]

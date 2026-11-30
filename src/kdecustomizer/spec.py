@@ -137,6 +137,7 @@ class Apps:
     spotify: bool = True              # Spotify through Spicetify: a color scheme (spicetify apply)
     obsidian: bool = True             # Obsidian: a CSS snippet in each vault, turned on
     telegram: bool = True             # Telegram Desktop: a .tdesktop-theme file to open in Telegram
+    heroic: bool = True               # Heroic Games Launcher: a custom theme (GTK launchers like Lutris follow KDE)
     starship: bool = True             # Starship prompt: a palette in starship.toml (also the standard color names)
     fastfetch: bool = True            # fastfetch: colors (only when it has no config of its own)
 
@@ -299,6 +300,40 @@ class DayWallpaper:
 
 
 @dataclass
+class Tiling:
+    """KWin's tile layout per monitor (Meta+T): column widths in percent, e.g. "25,50,25"; "" = leave it."""
+
+    generate: bool = False
+    monitor_1: str = ""
+    monitor_2: str = ""
+    monitor_3: str = ""
+    monitor_4: str = ""
+    padding: int = 4                  # gap between tiles (px)
+
+
+@dataclass
+class Terminals:
+    """See-through terminals: Konsole, kitty, Ghostty and Alacritty (1.0 = solid, as before)."""
+
+    opacity: float = 1.0              # 0.5..1 background opacity
+    blur: bool = True                 # blur what's behind a see-through terminal (KWin's blur effect)
+
+
+@dataclass
+class DesktopWidgets:
+    """Widgets on the desktop (with Replace panels), in a column on the first monitor; they take the Plasma style."""
+
+    widgets: list[str] = field(default_factory=list)    # names from WIDGETS, e.g. ["clock", "cpu", "media"]
+    side: str = "right"               # left | right
+    WIDGETS = {"clock": ("org.kde.plasma.digitalclock", 300, 140), "analog-clock": ("org.kde.plasma.analogclock", 220, 220),
+               "cpu": ("org.kde.plasma.systemmonitor.cpu", 300, 200),
+               "memory": ("org.kde.plasma.systemmonitor.memory", 300, 200),
+               "network": ("org.kde.plasma.systemmonitor.net", 300, 200),
+               "media": ("org.kde.plasma.mediacontroller", 320, 180), "notes": ("org.kde.plasma.notes", 300, 260),
+               "weather": ("org.kde.plasma.weather", 320, 220)}
+
+
+@dataclass
 class Screens:
     """Monitors after the first: their own wallpaper ("" = the theme's). Plasma crops each to fit its monitor."""
 
@@ -345,6 +380,9 @@ class Theme:
     lighting: Lighting = field(default_factory=Lighting)
     boot_menu: BootMenu = field(default_factory=BootMenu)
     day_wallpaper: DayWallpaper = field(default_factory=DayWallpaper)
+    tiling: Tiling = field(default_factory=Tiling)
+    terminals: Terminals = field(default_factory=Terminals)
+    desktop_widgets: DesktopWidgets = field(default_factory=DesktopWidgets)
     decoration: Decoration = field(default_factory=Decoration)
     fonts: Fonts = field(default_factory=Fonts)
     panels: list[Panel] = field(default_factory=lambda: [Panel()])
@@ -460,6 +498,9 @@ def from_dict(data: dict[str, Any]) -> Theme:
         "lighting": lambda d: _build(Lighting, d),
         "boot_menu": lambda d: _build(BootMenu, d),
         "day_wallpaper": lambda d: _build(DayWallpaper, d),
+        "tiling": lambda d: _build(Tiling, d),
+        "terminals": lambda d: _build(Terminals, d),
+        "desktop_widgets": lambda d: _build(DesktopWidgets, d),
         "panels": lambda lst: [_build(Panel, p) for p in lst],
     }
     for key, fn in sub.items():
@@ -511,6 +552,20 @@ def from_dict(data: dict[str, Any]) -> Theme:
     for i, p in enumerate(theme.panels):
         if not 1 <= p.monitor <= 4:
             raise ValueError(f"panel {i + 1}: monitor must be 1..4, got {p.monitor}")
+    for n in (1, 2, 3, 4):
+        val = getattr(theme.tiling, f"monitor_{n}")
+        if val and not re.fullmatch(r"\s*\d+(\.\d+)?%?(\s*,\s*\d+(\.\d+)?%?){1,7}\s*", val):
+            raise ValueError(f'[tiling] monitor_{n} must be column widths like "25,50,25", got {val!r}')
+    dwg = theme.desktop_widgets
+    unknown = [w for w in dwg.widgets if w not in DesktopWidgets.WIDGETS]
+    if unknown:
+        raise ValueError(f"[desktop_widgets] unknown widgets {unknown}: use {', '.join(DesktopWidgets.WIDGETS)}")
+    if dwg.side not in ("left", "right"):
+        raise ValueError("[desktop_widgets] side must be left or right")
+    if not 0.5 <= theme.terminals.opacity <= 1:
+        raise ValueError(f"[terminals] opacity must be 0.5..1, got {theme.terminals.opacity}")
+    if not 0 <= theme.tiling.padding <= 64:
+        raise ValueError(f"[tiling] padding must be 0..64, got {theme.tiling.padding}")
     dw = theme.day_wallpaper
     for slot in DayWallpaper.SLOTS:
         if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", getattr(dw, f"{slot}_at")):
@@ -569,6 +624,7 @@ def load(path: str | Path) -> Theme:
     for c in asdict(theme.palette).values():
         if c:
             color.parse(c)  # validate early
+    theme._path = str(Path(path).resolve())       # where it came from (not part of the spec): screenshot.png…
     return fix_id(theme)
 
 
@@ -614,7 +670,7 @@ def dumps(theme: Theme) -> str:
         else:
             out.append(f"{_key(k)} = {_val(v)}")
     for name in ("palette", "plasma", "iconset", "cursorset", "widgets", "decoration", "splash_screen", "login_screen",
-                 "lock_screen", "boot_splash", "boot_menu", "sounds", "animations", "live_wallpaper", "day_wallpaper", "screens", "lighting", "gtk", "apps",
+                 "lock_screen", "boot_splash", "boot_menu", "sounds", "animations", "live_wallpaper", "day_wallpaper", "screens", "tiling", "terminals", "desktop_widgets", "lighting", "gtk", "apps",
                  "light_dark", "fonts"):
         out.append(f"\n[{name}]")
         out += [f"{_key(k)} = {_val(v)}" for k, v in tables[name].items()]

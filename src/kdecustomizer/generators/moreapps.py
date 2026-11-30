@@ -104,9 +104,33 @@ def telegram(theme: Theme) -> bytes:
     return buf.getvalue()
 
 
+HEROIC_FILE = "kde-customizer.css"       # the body class Heroic gives it: kde-customizer
+
+
+def heroic(theme: Theme) -> str:
+    """Heroic Games Launcher theme (Settings › Accessibility › custom themes; variables from its themes.scss)."""
+    c = _editor_colors(theme)
+    v = {"--background": c["surface"], "--background-darker": c["bg"], "--background-lighter": c["line"],
+         "--body-background": c["bg"], "--current-background": c["bg"], "--input-background": c["surface"],
+         "--modal-background": c["surface"], "--modal-border": c["border"], "--navbar-background": c["header"],
+         "--search-bar-background": c["surface"], "--search-bar-border": c["border"], "--icons-background": c["surface"],
+         "--text-default": c["fg"], "--text-secondary": c["dim"], "--text-tertiary": c["on_accent"],
+         "--text-quartenary": c["dim"], "--text-hover": c["accent"], "--accent": c["accent"],
+         "--accent-overlay": c["accent"], "--brand-primary": c["accent"], "--primary-button": c["accent"],
+         "--button-stroke": c["accent"], "--play-button": c["accent"], "--success-button": c["positive"],
+         "--tertiary-button": c["neutral"], "--cancel-button": c["negative"], "--status-success": c["positive"],
+         "--status-warning": c["neutral"], "--status-danger": c["negative"], "--disabled-button": c["border"],
+         "--action-icon": c["dim"], "--action-icon-hover": c["fg"]}
+    body = "\n".join(f"  {k}: {val};" for k, val in v.items())
+    return f"/* {theme.name} — KDE Customizer (select “kde-customizer” as Heroic's theme) */\n" \
+           f"body.kde-customizer {{\n{body}\n}}\n"
+
+
 def files(theme: Theme) -> dict[str, str | bytes]:
     """apps/<path> -> contents for the enabled apps."""
     a, out = theme.apps, {}
+    if a.heroic:
+        out[f"heroic/{HEROIC_FILE}"] = heroic(theme)
     if a.discord:
         out[f"discord/{DISCORD_FILE}"] = discord(theme)
     if a.spotify:
@@ -175,6 +199,20 @@ def lines(theme: Theme) -> list[str]:
               f'  python3 -c {q(_OBSIDIAN)} "$OB" kde-customizer 2>/dev/null | while IFS= read -r SN; do',
               f'    cp "$DIR/apps/obsidian/{OBSIDIAN_FILE}" "$SN/"',
               "  done", "fi"]
+    if a.heroic:
+        s += ['HER=""',
+              'for H in "$CONF/heroic" "$HOME/.var/app/com.heroicgameslauncher.hgl/config/heroic"; do '
+              '[[ -d "$H" ]] && HER="$H"; done',
+              'if [[ -n "$HER" ]]; then',
+              '  echo "==> Heroic Games Launcher"', '  HT="$DATA/kde-customizer/heroic-themes"', '  mkdir -p "$HT"',
+              f'  cp "$DIR/apps/heroic/{HEROIC_FILE}" "$HT/"',
+              '  OWN="$(command -v python3 >/dev/null && python3 -c \'import json,sys; '
+              'print(json.load(open(sys.argv[1])).get("defaultSettings", {}).get("customThemesPath") or "")\' '
+              '"$HER/config.json" 2>/dev/null)"',
+              f'  if [[ -n "$OWN" && -d "$OWN" ]]; then cp "$DIR/apps/heroic/{HEROIC_FILE}" "$OWN/"; '
+              'echo "  pick kde-customizer in Settings › Accessibility › Theme";',
+              '  else echo "  in Heroic: Settings › Accessibility › custom themes folder = $HT, then pick kde-customizer";'
+              ' fi', "fi"]
     if a.telegram:
         name = f"{theme.slug}.tdesktop-theme"
         s += ['if command -v telegram-desktop >/dev/null 2>&1 || command -v Telegram >/dev/null 2>&1 '

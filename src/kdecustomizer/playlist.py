@@ -121,6 +121,9 @@ def apply_next(out_root: str | Path | None = None, run=subprocess.run) -> tuple[
 # ---- systemd user units ----------------------------------------------------------------------------------------
 
 def _command() -> list[str]:
+    from . import hostbridge
+    if hostbridge.in_flatpak():
+        return hostbridge.self_command("playlist", "next")
     if os.environ.get("APPIMAGE"):
         return [os.environ["APPIMAGE"], "playlist", "next"]
     return [sys.executable, "-m", "kdecustomizer.cli", "playlist", "next"]

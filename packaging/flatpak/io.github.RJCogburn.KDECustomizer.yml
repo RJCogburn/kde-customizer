@@ -1,0 +1,40 @@
+# Flatpak build of KDE Customizer (CI builds it: .github/workflows/ci.yml `flatpak` job; releases attach the bundle).
+# The app changes the desktop it runs on, so it needs the home folder, the host's installed themes (read-only) and
+# flatpak-spawn --host for the KDE tools (kdecustomizer.hostbridge). For Flathub the pip module below gets its
+# sources pinned (flatpak-pip-generator) instead of --share=network at build time.
+id: io.github.RJCogburn.KDECustomizer
+runtime: org.kde.Platform
+runtime-version: '6.10'
+sdk: org.kde.Sdk
+base: io.qt.PySide.BaseApp
+base-version: '6.10'
+command: kdec-gui
+finish-args:
+  - --share=ipc
+  - --share=network                     # AI providers, updates notice, gallery, fonts
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --filesystem=home                   # ~/.config, ~/.local/share: where themes are installed
+  - --filesystem=host-os:ro             # installed icon/cursor/Plasma themes in /usr/share
+  - --talk-name=org.freedesktop.Flatpak # flatpak-spawn --host: kwriteconfig6, plasma-apply-*, pkexec…
+  - --talk-name=org.kde.plasmashell
+  - --talk-name=org.kde.KWin
+  - --env=QT_QPA_PLATFORMTHEME=kde
+cleanup-commands:
+  - /app/cleanup-BaseApp.sh
+modules:
+  - name: kde-customizer
+    buildsystem: simple
+    build-options:
+      build-args:
+        - --share=network
+    build-commands:
+      - pip3 install --prefix=/app --no-build-isolation --no-deps .
+      - pip3 install --prefix=/app pillow pypdf
+      - install -Dm644 packaging/kde-customizer.png /app/share/icons/hicolor/256x256/apps/io.github.RJCogburn.KDECustomizer.png
+      - install -Dm644 packaging/flatpak/io.github.RJCogburn.KDECustomizer.desktop /app/share/applications/io.github.RJCogburn.KDECustomizer.desktop
+      - install -Dm644 packaging/flatpak/io.github.RJCogburn.KDECustomizer.metainfo.xml /app/share/metainfo/io.github.RJCogburn.KDECustomizer.metainfo.xml
+    sources:
+      - type: dir
+        path: ../..

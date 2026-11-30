@@ -245,6 +245,9 @@ def status() -> str:
 
 def command() -> list[str]:
     """How the unit starts the keeper: the AppImage, else this Python running our CLI."""
+    from . import hostbridge
+    if hostbridge.in_flatpak():
+        return hostbridge.self_command("panel-keeper", "run")
     if os.environ.get("APPIMAGE"):
         return [os.environ["APPIMAGE"], "panel-keeper", "run"]
     return [sys.executable, "-m", "kdecustomizer.cli", "panel-keeper", "run"]

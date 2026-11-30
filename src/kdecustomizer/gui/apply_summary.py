@@ -39,7 +39,7 @@ def parts(theme: spec.Theme) -> list[tuple[str, str, str]]:
     if eds:
         out.append(("editors", "Editor colors", ", ".join(eds) + " (where installed)"))
     more = [n for n, on in [("Discord", a.discord), ("Spotify", a.spotify), ("Obsidian", a.obsidian),
-                             ("Telegram", a.telegram)] if on]
+                             ("Telegram", a.telegram), ("Heroic", a.heroic)] if on]
     if more:
         out.append(("apps", "Chat, music and notes app colors", ", ".join(more) + " (where installed)"))
     if theme.lock_screen.generate:

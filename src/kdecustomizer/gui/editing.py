@@ -88,6 +88,17 @@ class Editing:
         for k, ff in self.fonts.items():
             ff.edit.setText(getattr(t.fonts, k))
         self.font_bundle.setChecked(t.fonts.bundle)
+        for k, c in self.dw_boxes.items():
+            c.setChecked(k in t.desktop_widgets.widgets)
+        self.dw_side.setCurrentText(t.desktop_widgets.side)
+        self.term_opacity.setValue(round(t.terminals.opacity * 100))
+        self.term_blur.setChecked(t.terminals.blur)
+        self.ti_generate.setChecked(t.tiling.generate)
+        for n, c in enumerate(self.ti_mon, 1):
+            val = getattr(t.tiling, f"monitor_{n}")
+            i = c.findData(val)
+            c.setCurrentIndex(i) if i >= 0 else c.setEditText(val)
+            c.setEnabled(t.tiling.generate)
         self._fill_panel_list()
         self._tweaks_to_form(t.tweaks)
         self._motion_to_form(t)
@@ -163,6 +174,13 @@ class Editing:
         for k, ff in self.fonts.items():
             setattr(t.fonts, k, ff.edit.text().strip())
         t.fonts.bundle = self.font_bundle.isChecked()
+        t.desktop_widgets.widgets = [k for k, c in self.dw_boxes.items() if c.isChecked()]
+        t.desktop_widgets.side = self.dw_side.currentText()
+        t.terminals.opacity = self.term_opacity.value() / 100
+        t.terminals.blur = self.term_blur.isChecked()
+        t.tiling.generate = self.ti_generate.isChecked()
+        for n, c in enumerate(self.ti_mon, 1):
+            setattr(t.tiling, f"monitor_{n}", self._tiling_value(c))
         self.icons_tab.store(t)
         return t
 

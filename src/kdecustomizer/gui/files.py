@@ -3,7 +3,9 @@ theme and makes its folder), unsaved-changes prompts, starters, shared themes (.
 from __future__ import annotations
 
 import copy
+import os
 import re
+import sys
 from pathlib import Path
 
 from PySide6.QtWidgets import QFileDialog, QInputDialog, QMessageBox
@@ -152,7 +154,23 @@ class FileActions:
                     return False
             target.parent.mkdir(parents=True, exist_ok=True)
             self.path = target
-        return self._write()
+        ok = self._write()
+        if ok:
+            self._sync_after_save()
+        return ok
+
+    def _sync_after_save(self) -> None:
+        """Sync themes › after each save: in the background (a separate process; errors stay quiet)."""
+        from PySide6.QtCore import QProcess
+        from .. import system, themesync
+        if not themesync.load().get("auto") or not themesync.configured() or not self.path:
+            return
+        try:
+            self.path.resolve().relative_to(system.themes_dir().resolve())
+        except ValueError:
+            return                      # a theme saved outside the themes folder isn't synced
+        cmd = ([os.environ["APPIMAGE"]] if os.environ.get("APPIMAGE") else [sys.executable, "-m", "kdecustomizer.cli"])
+        QProcess.startDetached(cmd[0], [*cmd[1:], "sync"])
 
     def save_as(self) -> bool:
         """Save to a new file chosen by the user."""

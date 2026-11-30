@@ -1,0 +1,26 @@
+name: Theme for the gallery
+description: Share your theme in the app's Theme gallery (no GitHub CLI? attach the folder here)
+labels: [gallery]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        In KDE Customizer, *Export › Share in the gallery…* saved a folder for you. Zip it and drag the zip into
+        the box below. Only use a wallpaper you may share (say where it's from).
+  - type: input
+    id: name
+    attributes:
+      label: Theme name
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Description (and where the wallpaper is from)
+  - type: textarea
+    id: files
+    attributes:
+      label: The theme's folder (as a .zip)
+      description: Drag the zip here.
+    validations:
+      required: true

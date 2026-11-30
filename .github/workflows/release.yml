@@ -278,9 +278,23 @@ jobs:
           rc=$?
           [ "$rc" = 124 ] && echo "GUI started" || { echo "GUI exited early ($rc)"; exit 1; }
 
+  # The Flatpak (packaging/flatpak/): built in Flathub's KDE builder image; the bundle is an artifact.
+  flatpak:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:kde-6.10
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v7
+      - uses: flathub-infra/flatpak-github-actions/flatpak-builder@master
+        with:
+          bundle: kde-customizer.flatpak
+          manifest-path: packaging/flatpak/io.github.RJCogburn.KDECustomizer.yml
+          cache-key: flatpak-builder-${{ github.sha }}
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [install-test, aur, login-test, test, boot-test]
+    needs: [install-test, aur, login-test, test, boot-test, flatpak]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -295,8 +309,14 @@ jobs:
         with:
           name: arch
           path: dist
-      - name: Checksums (with the Arch package)
-        run: cd dist && sha256sum KDE_Customizer-*.AppImage kde-customizer* | grep -v '\.sha256' > SHA256SUMS && cat SHA256SUMS
+      - uses: actions/download-artifact@v8
+        with:
+          name: kde-customizer.flatpak-x86_64
+          path: flatpak
+      - name: Flatpak bundle
+        run: mv flatpak/kde-customizer.flatpak "dist/KDE_Customizer-${GITHUB_REF_NAME#v}-x86_64.flatpak"
+      - name: Checksums (with the Arch package and the Flatpak)
+        run: cd dist && sha256sum KDE_Customizer-*.AppImage KDE_Customizer-*.flatpak kde-customizer* | grep -v '\.sha256' > SHA256SUMS && cat SHA256SUMS
       - name: Attach to the release
         env:
           GH_TOKEN: ${{ github.token }}

@@ -28,6 +28,13 @@ The app's **Theme gallery** (start page, or `kdec gallery`) lists the themes in 
 
 Only those files are downloaded; the theme is built on each person's computer, so no scripts are shared.
 
+## Translate
+
+Translations are gettext `.po` files in [`src/kdecustomizer/locale/`](src/kdecustomizer/locale/). To add a language,
+copy `de.po` to `<language code>.po` (e.g. `fr.po`), change the `Language:` line, and fill in each `msgstr`. Keep
+`{…}` placeholders and keyboard shortcuts as they are. Try it with `KDEC_LANG=fr kdec-gui`. After code changes,
+`python -m kdecustomizer.i18n --update` adds new strings to every file (empty, to translate).
+
 ## Working on the code
 
 ```sh

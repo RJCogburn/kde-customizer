@@ -40,7 +40,9 @@ def ansi(theme: Theme) -> dict[str, RGB]:
 
 
 def colorscheme(theme: Theme) -> str:
-    out = ["[General]", f"Description={theme.name}", "Opacity=1", "Wallpaper=", ""]
+    tr = theme.terminals
+    out = ["[General]", f"Description={theme.name}", f"Opacity={round(tr.opacity, 2):g}",
+           *([f"Blur={'true' if tr.blur else 'false'}"] if tr.opacity < 1 else []), "Wallpaper=", ""]
     for name, c in ansi(theme).items():
         out.extend([f"[{name}]", f"Color={to_kde(c)}", ""])
     return "\n".join(out)

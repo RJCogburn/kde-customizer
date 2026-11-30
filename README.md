@@ -57,6 +57,9 @@ From about seven palette colors, one theme spec generates:
   can have a second picture for the other version
 - a **wallpaper** rendered in your palette by your local image AI (optional)
 - matching **GNOME / GTK 4 apps** (libadwaita colors in `~/.config/gtk-4.0`; optionally for Flatpak apps too)
+- **window tiling layouts** for each monitor (KWin's Meta+T tiles), **desktop widgets** (clock, system monitor,
+  media player…), and **see-through terminals** with blur
+- a matching **Heroic Games Launcher** theme
 - **fonts**, title-bar buttons and any raw KDE setting (`[tweaks]`); fonts from the free Google Fonts collection
   travel with the theme and are installed on computers that don't have them
 - with several monitors, a **panel keeper** (a setting of your computer, not of a theme): when a sleeping monitor
@@ -124,7 +127,13 @@ theme file and its wallpaper into your themes folder and opens it, nothing runs 
 see [CONTRIBUTING.md](CONTRIBUTING.md#share-a-theme-in-the-gallery). **Theme playlist…** picks the themes that take
 turns and how often. **Colors › Accessible version…** (`kdec accessible`) makes a new theme from the open one with
 stronger contrast (text 7:1), larger text and cursor, solid outlined panels and calmer motion. After an update the
-app shows **What's new** once.
+app shows **What's new** once. **Export › Share in the gallery…** sends your theme to the gallery (a pull request
+when the GitHub CLI is signed in, else a pre-filled form), and **Export › Screenshot for previews** uses a real
+capture of your desktop as the theme's picture. **Sync themes…** keeps your themes on every computer through a synced
+folder or a git repository (`kdec sync`). If something goes wrong, the app offers a pre-filled bug report.
+
+The app is available in English, German and Spanish (more welcome: see [CONTRIBUTING.md](CONTRIBUTING.md#translate)),
+and as a **Flatpak** (each release's `.flatpak` file: `flatpak install --user KDE_Customizer-*.flatpak`).
 
 **Version and updates.** The version is in the window title, next to the name on the start page and on the
 toolbar's version button (**About**: what's new, and *Copy version info* for bug reports; `kdec --version` on the

@@ -47,6 +47,9 @@ def kitty(theme: Theme) -> str:
              f"active_tab_background {acc}", f"active_tab_foreground {on}",
              f"inactive_tab_background {c['background']}", f"inactive_tab_foreground {c['color7']}"]
     lines += [f"color{i} {c[f'color{i}']}" for i in range(16)]
+    tr = theme.terminals
+    if tr.opacity < 1:
+        lines += [f"background_opacity {round(tr.opacity, 2):g}", f"background_blur {16 if tr.blur else 0}"]
     return "\n".join(lines) + "\n"
 
 
@@ -61,6 +64,9 @@ def alacritty(theme: Theme) -> str:
         out.append(f"[colors.{table}]")
         out += [f'{n} = "{c[f"color{base + i}"]}"' for i, n in enumerate(ANSI_NAMES)]
         out.append("")
+    tr = theme.terminals
+    if tr.opacity < 1:
+        out += ["[window]", f"opacity = {round(tr.opacity, 2):g}", f"blur = {'true' if tr.blur else 'false'}", ""]
     return "\n".join(out)
 
 
@@ -85,6 +91,9 @@ def ghostty(theme: Theme) -> str:
     lines += [f"palette = {i}={c[f'color{i}']}" for i in range(16)]
     lines += [f"background = {c['background']}", f"foreground = {c['foreground']}", f"cursor-color = {acc}",
               f"selection-background = {acc}", f"selection-foreground = {on}"]
+    tr = theme.terminals
+    if tr.opacity < 1:
+        lines += [f"background-opacity = {round(tr.opacity, 2):g}", f"background-blur = {'true' if tr.blur else 'false'}"]
     return "\n".join(lines) + "\n"
 
 
