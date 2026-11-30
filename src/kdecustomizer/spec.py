@@ -38,6 +38,7 @@ class Panel:
     """One Plasma panel and its widgets (plugin ids, in order)."""
 
     location: str = "bottom"          # top | bottom | left | right
+    monitor: int = 1                  # which monitor it's on: 1 = the first (Plasma's screen 0), 2 = the second…
     height: int = 44
     floating: bool = True
     alignment: str = "center"         # left | center | right
@@ -132,6 +133,12 @@ class Apps:
     neovim: bool = True               # Neovim: a colorscheme (pick it with :colorscheme <slug>)
     helix: bool = True                # Helix: a theme, set in config.toml
     jetbrains: bool = True            # JetBrains IDEs: an editor color scheme (pick it in Settings › Color Scheme)
+    discord: bool = True              # Vesktop / Vencord / BetterDiscord: a CSS theme (turned on in Vencord/Vesktop)
+    spotify: bool = True              # Spotify through Spicetify: a color scheme (spicetify apply)
+    obsidian: bool = True             # Obsidian: a CSS snippet in each vault, turned on
+    telegram: bool = True             # Telegram Desktop: a .tdesktop-theme file to open in Telegram
+    starship: bool = True             # Starship prompt: a palette in starship.toml (also the standard color names)
+    fastfetch: bool = True            # fastfetch: colors (only when it has no config of its own)
 
 
 @dataclass
@@ -148,6 +155,15 @@ class BootSplash:
     text: str = ""                    # big text in the middle; "" = the theme name
 
     BACKGROUNDS = ("gradient", "solid")
+
+
+@dataclass
+class BootMenu:
+    generate: bool = False            # the boot loader's menu (Limine or GRUB) in the palette (admin password)
+    background: str = "color"         # color | wallpaper (the theme's picture behind the menu)
+    title: str = ""                   # menu title; "" = the theme name
+
+    BACKGROUNDS = ("color", "wallpaper")
 
 
 @dataclass
@@ -249,6 +265,50 @@ class Fonts:
     toolbar: str = ""
     menu: str = ""
     window_title: str = ""
+    bundle: bool = True               # ship Google Fonts families named here with the theme; installed where missing
+
+
+@dataclass
+class Lighting:
+    """Keyboard and RGB lighting in the theme's color: a Dark Mount keyboard (darkmount) and anything OpenRGB drives."""
+
+    generate: bool = False
+    color: str = "accent"             # accent | custom
+    custom: str = ""                  # #rrggbb when color = "custom"
+    effect: str = "static"            # static | breathing | wave
+    darkmount: bool = True            # be quiet! Dark Mount keyboard (the `darkmount` command)
+    openrgb: bool = True              # OpenRGB devices (the `openrgb` command)
+    COLORS = ("accent", "custom")
+    EFFECTS = ("static", "breathing", "wave")
+
+
+@dataclass
+class DayWallpaper:
+    """A picture for each time of day, faded into each other (empty = the theme's wallpaper)."""
+
+    generate: bool = False
+    dawn: str = ""
+    day: str = ""
+    dusk: str = ""
+    night: str = ""
+    dawn_at: str = "06:00"
+    day_at: str = "09:00"
+    dusk_at: str = "18:00"
+    night_at: str = "21:00"
+    SLOTS = ("dawn", "day", "dusk", "night")
+
+
+@dataclass
+class Screens:
+    """Monitors after the first: their own wallpaper ("" = the theme's). Plasma crops each to fit its monitor."""
+
+    wallpaper_2: str = ""
+    wallpaper_3: str = ""
+    wallpaper_4: str = ""
+
+    def items(self) -> list[tuple[int, str]]:
+        """(monitor number, image) for each monitor that has its own."""
+        return [(n, w) for n in (2, 3, 4) if (w := getattr(self, f"wallpaper_{n}"))]
 
 
 @dataclass
@@ -281,6 +341,10 @@ class Theme:
     apps: Apps = field(default_factory=Apps)
     light_dark: LightDark = field(default_factory=LightDark)
     wallpaper: str = ""               # path to image; copied into the package
+    screens: Screens = field(default_factory=Screens)    # other monitors' wallpapers
+    lighting: Lighting = field(default_factory=Lighting)
+    boot_menu: BootMenu = field(default_factory=BootMenu)
+    day_wallpaper: DayWallpaper = field(default_factory=DayWallpaper)
     decoration: Decoration = field(default_factory=Decoration)
     fonts: Fonts = field(default_factory=Fonts)
     panels: list[Panel] = field(default_factory=lambda: [Panel()])
@@ -392,6 +456,10 @@ def from_dict(data: dict[str, Any]) -> Theme:
         "sounds": lambda d: _build(Sounds, d),
         "animations": lambda d: _build(Animations, d),
         "live_wallpaper": lambda d: _build(LiveWallpaper, d),
+        "screens": lambda d: _build(Screens, d),
+        "lighting": lambda d: _build(Lighting, d),
+        "boot_menu": lambda d: _build(BootMenu, d),
+        "day_wallpaper": lambda d: _build(DayWallpaper, d),
         "panels": lambda lst: [_build(Panel, p) for p in lst],
     }
     for key, fn in sub.items():
@@ -440,6 +508,28 @@ def from_dict(data: dict[str, Any]) -> Theme:
         raise ValueError(f"[animations] duration must be 50..1500 ms, got {an.duration}")
     if not 0 <= an.length <= 4:
         raise ValueError(f"[animations] length must be 0..4, got {an.length}")
+    for i, p in enumerate(theme.panels):
+        if not 1 <= p.monitor <= 4:
+            raise ValueError(f"panel {i + 1}: monitor must be 1..4, got {p.monitor}")
+    dw = theme.day_wallpaper
+    for slot in DayWallpaper.SLOTS:
+        if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", getattr(dw, f"{slot}_at")):
+            raise ValueError(f"[day_wallpaper] {slot}_at must be HH:MM, got {getattr(dw, f'{slot}_at')!r}")
+    if dw.generate and theme.live_wallpaper.generate:
+        raise ValueError("[day_wallpaper] and [live_wallpaper] can't both be on (both replace the desktop picture)")
+    if dw.generate and not (theme.wallpaper or any(getattr(dw, s) for s in DayWallpaper.SLOTS)):
+        raise ValueError("[day_wallpaper] needs pictures (or the theme's wallpaper for empty times)")
+    if theme.boot_menu.background not in BootMenu.BACKGROUNDS:
+        raise ValueError(f"[boot_menu] background must be one of {', '.join(BootMenu.BACKGROUNDS)}")
+    lt = theme.lighting
+    if lt.color not in Lighting.COLORS:
+        raise ValueError(f"[lighting] color must be one of {', '.join(Lighting.COLORS)}")
+    if lt.effect not in Lighting.EFFECTS:
+        raise ValueError(f"[lighting] effect must be one of {', '.join(Lighting.EFFECTS)}")
+    if lt.color == "custom":
+        if not lt.custom:
+            raise ValueError('[lighting] color = "custom" needs custom = "#rrggbb"')
+        color.parse(lt.custom)
     lw = theme.live_wallpaper
     if lw.style not in LiveWallpaper.STYLES:
         raise ValueError(f"[live_wallpaper] style must be one of {', '.join(LiveWallpaper.STYLES)}")
@@ -484,7 +574,9 @@ def load(path: str | Path) -> Theme:
 
 # File/folder settings stored relative to the spec's folder: (table or "" for the top level, key).
 _PATHS = [("", "wallpaper"), ("iconset", "signature_dir"), ("iconset", "custom_dir"), ("light_dark", "wallpaper"),
-          ("sounds", "custom_dir")]
+          ("sounds", "custom_dir"), ("screens", "wallpaper_2"), ("screens", "wallpaper_3"),
+          ("screens", "wallpaper_4"), ("day_wallpaper", "dawn"), ("day_wallpaper", "day"),
+          ("day_wallpaper", "dusk"), ("day_wallpaper", "night")]
 
 
 def path_fields(theme: "Theme") -> list[tuple[object, str]]:
@@ -522,8 +614,8 @@ def dumps(theme: Theme) -> str:
         else:
             out.append(f"{_key(k)} = {_val(v)}")
     for name in ("palette", "plasma", "iconset", "cursorset", "widgets", "decoration", "splash_screen", "login_screen",
-                 "lock_screen", "boot_splash", "sounds", "animations", "live_wallpaper", "gtk", "apps", "light_dark",
-                 "fonts"):
+                 "lock_screen", "boot_splash", "boot_menu", "sounds", "animations", "live_wallpaper", "day_wallpaper", "screens", "lighting", "gtk", "apps",
+                 "light_dark", "fonts"):
         out.append(f"\n[{name}]")
         out += [f"{_key(k)} = {_val(v)}" for k, v in tables[name].items()]
     for p in d["panels"]:
