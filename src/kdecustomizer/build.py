@@ -13,7 +13,7 @@ from . import cursorset, iconset, soundset
 from .generators import (
     apps, aurorae, bootmenu, bootsplash, colors, daywallpaper, gtk, konsole, kvantum, kwineffect, layout, lightdark,
     lighting, livewallpaper, lookandfeel, loginscreen, moreapps, mozilla, plasmastyle, restore, sddmtheme, shell,
-    splash,
+    splash, tiling,
 )
 from .spec import Theme, save
 
@@ -385,7 +385,7 @@ def _write_install_script(theme: Theme, out: Path, fingerprint: str = "") -> Non
     s += _settings_lines(theme)
     s += _skippable("sounds", "system sounds", _sound_lines(theme))
     s += _skippable("lock", "lock screen", _lock_lines(theme))
-    s += _skippable("animations", "window animations", _animation_lines(theme))
+    s += _skippable("animations", "window animations", _animation_lines(theme) + tiling.lines(theme))
     s += _skippable("lighting", "keyboard and RGB lighting", lighting.lines(theme))
     s += _follow_lines(theme)
     if theme.login_screen.generate or theme.boot_splash.generate or theme.boot_menu.generate:

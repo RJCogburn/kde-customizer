@@ -343,6 +343,9 @@ kdec panel-keeper on|off|status            # keep each panel on its own monitor 
 kdec playlist [add SPEC…|remove N|every hour|6h|day|week --at HH:MM|on|off|next]   # themes taking turns
 kdec gallery [NAME]                        # themes others shared: list / download into the themes folder
 kdec accessible mytheme.toml [out.toml]    # accessible version: 7:1 text, larger fonts/cursor, calmer motion
+kdec gallery --share mytheme.toml          # pull request to the gallery (gh) or a folder + pre-filled form
+kdec screenshot mytheme.toml               # real desktop capture as the theme's preview picture
+kdec sync [setup URL|folder PATH|auto on|off|status]   # themes on every computer
 kdec wallpaper mytheme.toml "idea"         # wallpaper in the palette via the local image AI
 QT_QPA_PLATFORM=offscreen pytest -q        # test suite (pip install -e '.[gui,test]')
 kdec ai-setup [--use KEY --model M --base-url U --command C --api-key K]   # which AIs are ready; choose one
@@ -445,6 +448,30 @@ refused, spec validated; `tests/test_gallery.py` checks every entry). Accessible
 4.5:1 roles, +2 pt fonts, cursorSize 36 tweak, solid outlined Plasma, calmer animations). What's new
 (`gui/whats_new.py`: QSettings updates/seen_version; `updates.notes_since()`). The AppImage entrypoint must list
 every CLI command (`tests/test_playlist.py` checks).
+
+## Sharing, crash reports, Flatpak, translations (0.1.35)
+- Gallery sharing: `gallery.package()` (portable theme.toml + wallpaper + preview, local-only folders dropped) and
+  `open_pr()` = gh: fork (not for the repo owner), branch `gallery-<folder>` from upstream main, one contents-API
+  PUT per file + index.json entry, `gh pr create`; else `.github/ISSUE_TEMPLATE/theme_submission.yml`. `gui/
+  share_dialog.py`; `kdec gallery --share`. Tests use a fake gh (the guard gh refuses).
+- `gui/crash.py`: sys/threading excepthook → crash.log + one dialog per distinct error (GUI thread only) with a
+  pre-filled bug_report.yml URL (fields what/log/system/doctor, ≤ MAX_URL).
+- Flatpak (`packaging/flatpak/`, base io.qt.PySide.BaseApp 6.10, built in CI's `flatpak` job, attached by
+  release.yml): `hostbridge.setup()` (CLI + GUI start) = stand-ins on PATH for TOOLS the host has
+  (`flatpak-spawn --host`), real XDG dirs, /run/host/usr/share in XDG_DATA_DIRS; services run `flatpak run
+  --command=kdec`; `updates.kind() == "flatpak"` (Flatpak updates it). Add new host commands to TOOLS. The
+  metainfo needs a <release> for every version (tests check).
+- `i18n.py`: `_()` from `locale/<lang>.po` (parsed directly; KDEC_LANG overrides; tests force en). Wrap new user
+  text in `_()`, run `python -m kdecustomizer.i18n --update`, translate de/es (tests fail on missing entries).
+- `[tiling]` (`generators/tiling.py`): one-off KWin script per install (tilingForScreen, every desktop visited) —
+  output UUIDs in kwinrc change with ports, so kwinrc isn't written. Checked in nested KWin.
+- `[terminals]` opacity/blur (Konsole colorscheme Opacity/Blur, kitty, Ghostty, Alacritty [window]);
+  `[desktop_widgets]` (layout.desktop_widgets_js, nested plasmashell-checked); `apps.heroic` (body.kde-customizer
+  CSS; Steam/Millennium not done: no documented variables or enable switch).
+- `screenshots.py`: `spectacle -b -n -m -o <spec dir>/screenshot.png` (the monitor under the mouse); used by
+  previews.render/gallery_png and start thumbnails; `spec.load` sets `theme._path`.
+- `themesync.py`: sync.json (folder override for system.themes_dir(), git remote, auto); git commit/pull --rebase/
+  push in the themes folder, clashes aborted and reported; `kdec sync`, `gui/sync_dialog.py`, auto after Save.
 
 ## Roadmap
 Everything planned is built.

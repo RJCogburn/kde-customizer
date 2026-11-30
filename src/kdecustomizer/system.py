@@ -70,8 +70,10 @@ def documents_dir() -> Path:
 
 
 def themes_dir() -> Path:
-    """Where new themes are saved: one folder per theme (spec, signature icons, builds)."""
-    return documents_dir() / "KDE Themes"
+    """Where new themes are saved: one folder per theme (spec, signature icons, builds). A synced folder chosen with
+    themesync.set_folder() wins."""
+    from . import themesync
+    return themesync.folder() or documents_dir() / "KDE Themes"
 
 
 def kvantum_installed() -> bool:

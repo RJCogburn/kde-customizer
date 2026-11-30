@@ -29,6 +29,9 @@ def isolated_home(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_DATA_DIRS", str(tmp_path / "usr-share"))
     (tmp_path / "usr-share").mkdir()
     monkeypatch.setenv("KDEC_NO_FONT_DOWNLOAD", "1")        # builds never fetch fonts (fontset) in tests
+    monkeypatch.setenv("KDEC_LANG", "en")                   # English whatever this machine's language is
+    from kdecustomizer import i18n
+    i18n.reset()
     _guard_path(tmp_path, monkeypatch)
     return home
 
@@ -44,14 +47,16 @@ GUARDED = ["pkexec", "sudo", "plasma-apply-lookandfeel", "plasma-apply-colorsche
            # AI agents: a test must never reach a real (billed) AI
            "claude", "codex", "gemini", "copilot", "opencode",
            # lighting: a test must never change the real keyboard/RGB devices
-           "darkmount", "openrgb"]
+           "darkmount", "openrgb",
+           # GitHub: a test must never open a real pull request
+           "gh", "spectacle"]
 
 
 def _guard_path(tmp_path: Path, monkeypatch) -> None:
     bin_ = tmp_path / "guard-bin"
     bin_.mkdir()
     for c in GUARDED:
-        refuse = c in ("pkexec", "sudo")
+        refuse = c in ("pkexec", "sudo", "gh")
         (bin_ / c).write_text(f"#!/bin/sh\necho 'test guard: {c} not run' >&2\nexit {126 if refuse else 0}\n")
         (bin_ / c).chmod(0o755)
     monkeypatch.setenv("PATH", f"{bin_}:{os.environ['PATH']}")

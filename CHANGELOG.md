@@ -5,6 +5,25 @@ What changed in each release of KDE Customizer. Downloads for every version are 
 
 ## Unreleased
 
+- **Share in the gallery** (Export menu, `kdec gallery --share`): with the GitHub CLI signed in it opens the pull
+  request for you; otherwise it saves the folder and opens a pre-filled "Theme for the gallery" form.
+- **Crash reports:** an unexpected error shows what happened, is logged (`~/.local/state/kde-customizer/crash.log`)
+  and offers *Report on GitHub* with the bug form filled in (you check it and press Submit).
+- **Flatpak:** `io.github.RJCogburn.KDECustomizer`, built by CI and attached to releases; inside the sandbox the
+  host's KDE tools are reached through flatpak-spawn, and your normal folders are used.
+- **Translations:** the app can be translated (gettext .po files); German and Spanish for the start page, toolbar
+  and sections to begin with.
+- **Window tiling layouts** (`[tiling]`, Panels): KWin's tile layout for each monitor, e.g. 25/50/25 for a wide center.
+- **Heroic Games Launcher** theme (Lutris and other GTK launchers already follow the KDE colors).
+- **Real screenshots for previews** (Export menu, `kdec screenshot`): a capture of your desktop replaces the drawn
+  preview on the start page, in the gallery and in the Global Theme's pictures.
+- **See-through terminals** (`[terminals]`, Desktop › Other apps): opacity and blur for Konsole, kitty, Ghostty and
+  Alacritty.
+- **Desktop widgets** (`[desktop_widgets]`, Panels): clock, CPU, memory, network, media player, notes, weather on the
+  desktop with Replace panels.
+- **Sync themes** (start page, `kdec sync`): a synced folder (Nextcloud, Syncthing…) or a git repository, optionally
+  after each save.
+
 ## 0.1.34 — 2026-11-29
 
 - **Panels on any monitor, and a wallpaper per monitor:** each panel has a Monitor setting (with Replace panels),

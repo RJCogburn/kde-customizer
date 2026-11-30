@@ -50,6 +50,33 @@ class DesktopActions:
             return
         self.statusBar().showMessage(f"Exported {dest} — recipient extracts it and runs ./install.sh", 8000)
 
+    def take_screenshot(self) -> None:
+        """Screenshot for previews: hide this window, capture the desktop with Spectacle, show it again."""
+        from PySide6.QtCore import QTimer
+        from .. import screenshots
+        if not self.path and not self.save():
+            return
+        dest = self.path.parent / screenshots.NAME
+        self.showMinimized()
+
+        def shoot():
+            try:
+                screenshots.take(dest, delay_ms=500)
+                msg = f"Screenshot saved: {dest} — used for this theme's previews and the gallery"
+            except RuntimeError as e:
+                msg = f"No screenshot: {e}"
+            self.showNormal()
+            self.raise_()
+            self.statusBar().showMessage(msg, 10000)
+        QTimer.singleShot(900, shoot)
+
+    def share_gallery(self) -> None:
+        """Share in the gallery: the theme's folder, then a pull request (GitHub CLI) or the pre-filled issue."""
+        from .share_dialog import ShareDialog
+        if not self.path and not self.save():
+            return
+        ShareDialog(self, copy.deepcopy(self.from_form())).exec()
+
     def export_store(self) -> None:
         """One file per part for store.kde.org, a preview picture and UPLOAD.md, in a folder."""
         from .. import store
@@ -180,7 +207,7 @@ class DesktopActions:
             return
         st.setValue("updates/last", time.time())
         self._upd_thread = QThread(self)
-        self._upd_worker = _Worker(lambda _log: [] if updates.kind() in ("source", "pip") else
+        self._upd_worker = _Worker(lambda _log: [] if updates.kind() in ("source", "pip", "flatpak") else
                                    list(updates.check() or []))
         self._upd_worker.moveToThread(self._upd_thread)
         self._upd_thread.started.connect(self._upd_worker.run)

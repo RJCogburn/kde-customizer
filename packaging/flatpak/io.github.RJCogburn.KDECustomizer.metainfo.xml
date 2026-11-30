@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.RJCogburn.KDECustomizer</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>KDE Customizer</name>
+  <summary>Make and apply complete KDE Plasma themes from one set of colors</summary>
+  <developer id="io.github.rjcogburn">
+    <name>Cogburn</name>
+  </developer>
+  <description>
+    <p>
+      KDE Customizer builds a whole Plasma theme from about seven colors, shows it in a live preview, and applies it
+      with one click, with an undo for every change. You can also describe a theme in plain words and let an AI
+      design it.
+    </p>
+    <p>One theme covers:</p>
+    <ul>
+      <li>Colors, Plasma style, app style, icons, cursors and window decorations</li>
+      <li>Login screen, lock screen, splash screen, boot splash and boot menu</li>
+      <li>System sounds, window animations and animated or time-of-day wallpapers</li>
+      <li>Terminals, editors, browsers, GTK apps, Discord, Spotify and more</li>
+      <li>Keyboard and RGB lighting, panels on every monitor</li>
+    </ul>
+    <p>Themes can be shared as a single file, and a built-in gallery lists themes other people made.</p>
+  </description>
+  <launchable type="desktop-id">io.github.RJCogburn.KDECustomizer.desktop</launchable>
+  <url type="homepage">https://github.com/RJCogburn/kde-customizer</url>
+  <url type="bugtracker">https://github.com/RJCogburn/kde-customizer/issues</url>
+  <url type="vcs-browser">https://github.com/RJCogburn/kde-customizer</url>
+  <screenshots>
+    <screenshot type="default">
+      <caption>The editor with its live desktop preview</caption>
+      <image>https://raw.githubusercontent.com/RJCogburn/kde-customizer/main/docs/screenshot.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Start page with recent themes and starting points</caption>
+      <image>https://raw.githubusercontent.com/RJCogburn/kde-customizer/main/docs/start-page.png</image>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1"/>
+  <branding>
+    <color type="primary" scheme_preference="light">#a8d8f0</color>
+    <color type="primary" scheme_preference="dark">#1d3b53</color>
+  </branding>
+  <releases>
+    <release version="0.1.35" date="2026-11-29">
+      <description><p>Share a theme in the gallery, crash reports, Flatpak, translations, tiling layouts, game launcher themes, real screenshots, terminal transparency, desktop widgets and theme sync.</p></description>
+    </release>
+    <release version="0.1.34" date="2026-11-29">
+      <description><p>Panels and wallpapers per monitor, keyboard and RGB lighting, theme gallery, accessible versions, more apps, boot menu, theme playlist, time-of-day wallpaper and bundled fonts.</p></description>
+    </release>
+  </releases>
+</component>

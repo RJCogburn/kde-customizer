@@ -241,6 +241,42 @@ def _ai_provider(a):
     return prov, api_key
 
 
+def cmd_sync(a) -> int:
+    """kdec sync [setup URL | folder PATH | auto on|off | status]: your themes on every computer."""
+    from . import themesync
+    try:
+        if a.action == "setup":
+            print(themesync.setup(a.arg))
+        elif a.action == "folder":
+            print(f"themes folder: {themesync.set_folder(a.arg)}")
+        elif a.action == "auto":
+            d = themesync.load()
+            d["auto"] = a.arg == "on"
+            themesync.save(d)
+            print(themesync.status())
+        elif a.action == "status":
+            print(themesync.status())
+        else:
+            print(themesync.sync())
+    except (themesync.SyncError, OSError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def cmd_screenshot(a) -> int:
+    """kdec screenshot SPEC: capture the desktop as the theme's preview picture (screenshot.png next to it)."""
+    from . import screenshots
+    dest = Path(a.spec).resolve().parent / screenshots.NAME
+    try:
+        screenshots.take(dest, delay_ms=int(a.delay * 1000))
+    except RuntimeError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print(f"saved {dest} (used for previews and the gallery)")
+    return 0
+
+
 def cmd_playlist(a) -> int:
     """kdec playlist: themes taking turns on a schedule."""
     from . import playlist
@@ -285,9 +321,33 @@ def cmd_accessible(a) -> int:
     return 0
 
 
+def _gallery_share(a) -> int:
+    """kdec gallery --share SPEC: the theme's gallery folder, then a pull request (GitHub CLI) or the issue page."""
+    import tempfile
+    from . import gallery, previews
+    theme = spec.load(a.share)
+    dest = Path(a.output) if a.output else Path(tempfile.mkdtemp(prefix="kdec-gallery-"))
+    folder, entry = gallery.package(theme, dest, previews.gallery_png(theme))
+    print(f"gallery folder: {folder}")
+    if a.no_pr or not gallery.can_open_pr():
+        print("Share it: zip that folder and attach it here (a pre-filled form):\n  " + gallery.ISSUE_URL
+              + ("" if a.no_pr else "\n(or install the GitHub CLI, `gh auth login`, and run this again for a "
+                                     "pull request)"))
+        return 0
+    try:
+        url = gallery.open_pr(folder, entry, log=lambda s: print(f"… {s}", file=sys.stderr))
+    except gallery.GalleryError as e:
+        print(f"error: {e}\nShare it by hand instead: {gallery.ISSUE_URL}", file=sys.stderr)
+        return 1
+    print(f"pull request: {url}")
+    return 0
+
+
 def cmd_gallery(a) -> int:
     """kdec gallery [NAME]: list the shared themes, or download one into the themes folder."""
     from . import gallery, system
+    if a.share:
+        return _gallery_share(a)
     try:
         entries = gallery.themes()
         if not a.name:
@@ -522,7 +582,8 @@ def cmd_icons(a) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     """Argument parsing for every subcommand; each one's work is in its cmd_* function."""
-    from . import __version__
+    from . import __version__, hostbridge
+    hostbridge.setup()                  # a Flatpak: the host's KDE tools and folders
     p = argparse.ArgumentParser(prog="kdec", description="Build and apply KDE Plasma themes")
     p.add_argument("--version", action="version", version=f"kde-customizer {__version__}")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -610,6 +671,18 @@ def main(argv: list[str] | None = None) -> int:
     s.set_defaults(fn=cmd_ai_guide)
 
     from .ai import PRESETS
+    s = sub.add_parser("sync", help="your themes on every computer: a git repository or a synced folder")
+    s.add_argument("action", nargs="?", default="now", choices=["now", "setup", "folder", "auto", "status"],
+                   help="now (default): send and get changes; setup URL; folder PATH (Nextcloud, Syncthing…); "
+                        "auto on|off (after each save in the app); status")
+    s.add_argument("arg", nargs="?")
+    s.set_defaults(fn=cmd_sync)
+
+    s = sub.add_parser("screenshot", help="capture the desktop as the theme's preview picture (apply it first)")
+    s.add_argument("spec")
+    s.add_argument("--delay", type=float, default=0, help="seconds to wait first")
+    s.set_defaults(fn=cmd_screenshot)
+
     s = sub.add_parser("playlist", help="themes taking turns on a schedule (a setting of this computer)")
     s.add_argument("action", nargs="?", default="list",
                    choices=["list", "add", "remove", "every", "on", "off", "next"],
@@ -628,6 +701,10 @@ def main(argv: list[str] | None = None) -> int:
 
     s = sub.add_parser("gallery", help="themes other people shared: list them, or download one (NAME)")
     s.add_argument("name", nargs="?", help="folder or name of the theme to download into your themes folder")
+    s.add_argument("--share", metavar="SPEC", help="share this theme in the gallery: a pull request with the GitHub "
+                                                   "CLI (gh), else a folder to attach to a pre-filled issue")
+    s.add_argument("--no-pr", action="store_true", help="with --share: only make the folder")
+    s.add_argument("-o", "--output", help="with --share: where to put the folder")
     s.set_defaults(fn=cmd_gallery)
 
     s = sub.add_parser("update", help="check for a new version, download it and replace this copy")
