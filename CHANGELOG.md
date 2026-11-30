@@ -5,6 +5,26 @@ What changed in each release of KDE Customizer. Downloads for every version are 
 
 ## Unreleased
 
+- **Panels on any monitor, and a wallpaper per monitor:** each panel has a Monitor setting (with Replace panels),
+  and the second to fourth monitors can have their own wallpaper. From my desktop now reads every monitor's panels
+  and wallpapers.
+- **Keyboard and RGB lighting** (`[lighting]`, Effects): a be quiet! Dark Mount keyboard and OpenRGB devices in the
+  accent or any color (steady, breathing or a wave); switches with light/dark; *Try it now* button.
+- **What's new** after an update: the release notes since the version you had, shown once.
+- **Theme gallery** (start page, `kdec gallery`): browse and install themes other people shared; four to start.
+- **Accessible version** of any theme (Colors, `kdec accessible`): text contrast 7:1, larger fonts and cursor,
+  solid outlined panels, calmer motion.
+- **More apps:** Discord (Vesktop / Vencord / BetterDiscord), Spotify (Spicetify), Obsidian and Telegram themes; a
+  Starship prompt palette and fastfetch colors.
+- **Boot menu** (`[boot_menu]`, opt-in): Limine or GRUB in the theme's colors, with the same admin prompt as the
+  boot splash.
+- **Theme playlist** (start page, `kdec playlist`): themes take turns every hour, 6 hours, day or week.
+- **Wallpaper through the day** (`[day_wallpaper]`, Effects): pictures for dawn, day, dusk and night, faded
+  into each other.
+- **Fonts travel with the theme:** fonts from the Google Fonts collection are bundled when building and installed
+  where missing (`[fonts] bundle`).
+- The AppImage now starts the newer command-line commands (`update`, `ai-setup`…) instead of the window.
+
 ## 0.1.33 — 2026-11-29
 
 - **The version is easy to find:** in the window title, next to the name on the start page, and on a version button

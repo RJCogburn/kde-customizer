@@ -11,8 +11,9 @@ from pathlib import Path
 
 from . import cursorset, iconset, soundset
 from .generators import (
-    apps, aurorae, bootsplash, colors, gtk, konsole, kvantum, kwineffect, layout, lightdark, livewallpaper, lookandfeel,
-    loginscreen, mozilla, plasmastyle, restore, sddmtheme, splash,
+    apps, aurorae, bootmenu, bootsplash, colors, daywallpaper, gtk, konsole, kvantum, kwineffect, layout, lightdark,
+    lighting, livewallpaper, lookandfeel, loginscreen, moreapps, mozilla, plasmastyle, restore, sddmtheme, shell,
+    splash,
 )
 from .spec import Theme, save
 
@@ -169,12 +170,22 @@ def build(theme: Theme, out_root: str | Path = "build") -> Path:
     if opposite:
         (out / "wallpapers").mkdir(exist_ok=True)
         shutil.copy2(opposite, out / "wallpapers" / f"opposite-{opposite.name}")
+    for n, img in theme.screens.items():         # other monitors' own wallpapers
+        src = Path(img).expanduser()
+        if not src.is_file():
+            raise FileNotFoundError(f"[screens] wallpaper_{n} not found: {src}")
+        (out / "wallpapers").mkdir(exist_ok=True)
+        shutil.copy2(src, out / "wallpapers" / f"screen-{n}-{src.name}")
 
     for root, gen in ((out / "kwin-effect" / kwineffect.ID, kwineffect),
-                      (out / "plasma-wallpaper" / livewallpaper.ID, livewallpaper)):
-        for rel, text in gen.files(theme).items():
+                      (out / "plasma-wallpaper" / livewallpaper.ID, livewallpaper),
+                      (out / "plasma-wallpaper" / daywallpaper.ID, daywallpaper)):
+        for rel, data in gen.files(theme).items():
             (root / rel).parent.mkdir(parents=True, exist_ok=True)
-            (root / rel).write_text(text)
+            if isinstance(data, Path):
+                shutil.copy2(data, root / rel)
+            else:
+                (root / rel).write_text(data)
 
     # Ship the editable spec too, with the wallpaper / signature icons pointing at the bundled copies.
     portable = replace(original, wallpaper=f"wallpapers/{Path(theme.wallpaper).name}" if theme.wallpaper else "")
@@ -186,6 +197,13 @@ def build(theme: Theme, out_root: str | Path = "build") -> Path:
                               custom_dir="custom-sounds" if (out / "custom-sounds").is_dir() else "")
     portable.light_dark = replace(original.light_dark,
                                   wallpaper=f"wallpapers/opposite-{opposite.name}" if opposite else "")
+    def _day(slot: str) -> str:       # the bundled copy of a time-of-day picture
+        src = getattr(original.day_wallpaper, slot)
+        rel = f"plasma-wallpaper/{daywallpaper.ID}/contents/images/{slot}{Path(src).suffix.lower()}" if src else ""
+        return rel if rel and (out / rel).is_file() else ""
+    portable.day_wallpaper = replace(original.day_wallpaper, **{s: _day(s) for s in daywallpaper.SLOTS})
+    portable.screens = replace(original.screens, **{f"wallpaper_{n}": f"wallpapers/screen-{n}-{Path(img).name}"
+                                                    for n, img in theme.screens.items()})
     save(portable, out / "theme.toml")
     (out / "color-schemes" / f"{theme.slug}.colors").write_text(colors.generate(theme))
 
@@ -232,8 +250,18 @@ def build(theme: Theme, out_root: str | Path = "build") -> Path:
             (bdir / fname).write_bytes(data) if isinstance(data, bytes) else (bdir / fname).write_text(data)
         (out / "boot" / "apply.sh").write_text(bootsplash.apply_script(theme))
         (out / "boot" / "apply.sh").chmod(0o755)
+    if theme.boot_menu.generate:
+        bm = out / "bootmenu"
+        for rel, data in bootmenu.files(theme).items():
+            (bm / rel).parent.mkdir(parents=True, exist_ok=True)
+            (bm / rel).write_bytes(data) if isinstance(data, bytes) else (bm / rel).write_text(data)
+        if wp := bootmenu.wallpaper_file(theme):
+            shutil.copy2(Path(theme.wallpaper).expanduser(), bm / wp)
+        (bm / "apply.sh").write_text(bootmenu.apply_script(theme))
+        (bm / "apply.sh").chmod(0o755)
 
-    for rel, data in {**apps.files(theme), **mozilla.files(theme)}.items():
+    for rel, data in {**apps.files(theme), **mozilla.files(theme), **moreapps.files(theme),
+                      **shell.files(theme)}.items():
         f = out / "apps" / rel
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_bytes(data) if isinstance(data, bytes) else f.write_text(data)
@@ -250,6 +278,11 @@ def build(theme: Theme, out_root: str | Path = "build") -> Path:
     if theme.light_dark.auto:
         _build_variant(theme, out)
 
+    from . import fontset
+    try:
+        fontset.bundle(theme, out)
+    except OSError as e:                # a font that can't be bundled never stops the build
+        print(f"fonts not bundled: {e}", file=sys.stderr)
     _write_install_script(theme, out, spec_hash(original))
     return out
 
@@ -309,9 +342,12 @@ SKIP_PARTS = {
     "sounds": ("SOUNDS", "--no-sounds", "the system sounds"),
     "lock": ("LOCKSCREEN", "--no-lock", "the lock screen settings"),
     "animations": ("ANIMATIONS", "--no-animations", "window animations"),
+    "lighting": ("LIGHTING", "--no-lighting", "keyboard and RGB lighting"),
+    "apps": ("OTHERAPPS", "--no-apps", "Discord, Spotify, Obsidian and Telegram colors"),
     "tweaks": ("TWEAKS", "--no-tweaks", "the theme's tweaks (effects, window behavior…)"),
     "login": ("LOGIN", "--no-login", "the login screen (it needs the admin password)"),
-    "boot": ("BOOT", "--no-boot", "the boot splash (admin password + initramfs rebuild)"),
+    "boot": ("BOOT", "--no-boot", "the boot splash and boot menu (admin password; the splash rebuilds the "
+                                  "initramfs)"),
 }
 
 
@@ -334,20 +370,25 @@ def _write_install_script(theme: Theme, out: Path, fingerprint: str = "") -> Non
     s = _header_lines(theme)
     s += _copy_lines(theme)
     s += _skippable("gtk", "GTK 4 / libadwaita apps", _gtk_lines(theme))
-    s += _skippable("terminals", "terminals", _terminal_lines(theme))
+    s += _skippable("terminals", "terminals", _terminal_lines(theme) + shell.lines(theme))
     s += _skippable("browsers", "Firefox / Thunderbird", _mozilla_lines(theme))
     s += _skippable("vscode", "VS Code", _vscode_lines(theme))
     s += _skippable("editors", "editors", _editor_lines(theme))
-    if theme.wallpaper or theme.live_wallpaper.generate:
+    if more := moreapps.lines(theme):
+        s += _skippable("apps", "Discord, Spotify, Obsidian, Telegram", more)
+    if theme.wallpaper or theme.live_wallpaper.generate or theme.day_wallpaper.generate:
         s += _skippable("wallpaper", "wallpaper", _wallpaper_lines(theme))
     s += _variant_lines(theme)
     s += _apply_lines(theme)
+    from . import fontset
+    s += fontset.lines(fontset.bundled(out))
     s += _settings_lines(theme)
     s += _skippable("sounds", "system sounds", _sound_lines(theme))
     s += _skippable("lock", "lock screen", _lock_lines(theme))
     s += _skippable("animations", "window animations", _animation_lines(theme))
+    s += _skippable("lighting", "keyboard and RGB lighting", lighting.lines(theme))
     s += _follow_lines(theme)
-    if theme.login_screen.generate or theme.boot_splash.generate:
+    if theme.login_screen.generate or theme.boot_splash.generate or theme.boot_menu.generate:
         s += _system_lines(theme, out)
     s += [
         'echo "==> reloading KWin"',
@@ -429,6 +470,41 @@ def _copy_lines(theme: Theme) -> list[str]:
     return s
 
 
+def screen_wallpaper_js(screen: int, image: str) -> str:
+    """plasmashell script: the desktop on Plasma screen `screen` shows `image` (a file:// URL)."""
+    return ("desktops().forEach(function (d) { if (d.screen == " + str(int(screen)) + ") { "
+            'd.wallpaperPlugin = "org.kde.image"; d.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"]; '
+            "d.writeConfig(\"Image\", " + json.dumps(image) + "); } });")
+
+
+def panel_monitor_lines(theme: Theme) -> list[str]:
+    """After a layout reset: move each panel that belongs on another monitor there (Plasma reads a panel's screen
+    only when it starts, so: quit plasmashell, set lastScreen, start it). Panels are created in spec order, so the
+    i-th lowest containment id is spec panel i."""
+    want = [p.monitor - 1 for p in theme.panels]
+    if not any(want):
+        return []
+    eval_js = "qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript"
+    ids_js = "print(panels().map(function (p) { return p.id; }).sort(function (a, b) { return a - b; }).join(' '))"
+    return [
+        'echo "==> panels on their monitors"',
+        "for _ in $(seq 40); do",
+        f"  IDS=$({eval_js} {shlex.quote(ids_js)} 2>/dev/null); set -- $IDS",
+        f"  (( $# >= {len(want)} )) && break; sleep 0.5",
+        "done",
+        f"SCREENS=$({eval_js} 'print(screenCount)' 2>/dev/null || echo 1)",
+        f"WANT=({' '.join(map(str, want))}); MOVE=()",
+        'i=0; for id in $IDS; do s=${WANT[$i]:-0}; (( s > 0 && s < SCREENS )) && MOVE+=("$id:$s"); i=$((i + 1)); done',
+        "if (( ${#MOVE[@]} )); then",
+        "  kquitapp6 plasmashell >/dev/null 2>&1 || true",
+        "  for _ in $(seq 50); do pgrep -x plasmashell >/dev/null || break; sleep 0.2; done",
+        '  for m in "${MOVE[@]}"; do kwriteconfig6 --file plasma-org.kde.plasma.desktop-appletsrc --group Containments '
+        '--group "${m%%:*}" --key lastScreen "${m#*:}"; done',
+        "  systemctl --user start plasma-plasmashell.service >/dev/null 2>&1 || (setsid plasmashell >/dev/null 2>&1 &)",
+        "fi",
+    ]
+
+
 def _wallpaper_lines(theme: Theme) -> list[str]:
     """Install the wallpaper as a Plasma wallpaper package, ~/.local/share/wallpapers/<Slug>/ = metadata.json +
     contents/images/<W>x<H>.<ext>. The global theme names it ([Wallpaper] Image=<Slug>), so Plasma uses it for new
@@ -456,6 +532,9 @@ def _wallpaper_lines(theme: Theme) -> list[str]:
                   f'{pkg}/contents/{other}/{previews.wallpaper_file_name(opposite)}']
     if theme.live_wallpaper.generate:
         s += _replace_dir("animated wallpaper", "plasma-wallpaper", "$DATA/plasma/wallpapers", livewallpaper.ID)
+    if theme.day_wallpaper.generate:
+        s += _replace_dir("wallpaper through the day", "plasma-wallpaper", "$DATA/plasma/wallpapers",
+                          daywallpaper.ID)
     return s
 
 
@@ -521,7 +600,23 @@ def _apply_lines(theme: Theme) -> list[str]:
               'echo "  plasmashell is not running: choose it in Configure Desktop and Wallpaper"']
     else:       # a desktop still showing an earlier theme's animated wallpaper goes back to the image
         s += [f"{eval_js} {q(livewallpaper.off_script())} >/dev/null 2>&1 || true"]
+    if theme.day_wallpaper.generate:
+        s += ['echo "==> wallpaper through the day"',
+              f"{eval_js} {q(daywallpaper.apply_script())} >/dev/null 2>&1 || "
+              'echo "  plasmashell is not running: choose it in Configure Desktop and Wallpaper"']
+    else:
+        s += [f"{eval_js} {q(daywallpaper.off_script())} >/dev/null 2>&1 || true"]
+    if theme.screens.items():
+        s += ['echo "==> other monitors\' wallpapers"']
+        for n, img in theme.screens.items():
+            name = f"screen-{n}-{Path(img).name}"
+            dest = f'"$DATA/wallpapers/{theme.slug}-{name}"'
+            s += [f'cp "$DIR/wallpapers/"{q(name)} {dest}',
+                  f"JS={q(screen_wallpaper_js(n - 1, '@IMG@'))}",
+                  f'{eval_js} "${{JS//@IMG@/file://$DATA/wallpapers/{theme.slug}-{name}}}" >/dev/null 2>&1 || true']
     s += ["fi"]
+    if moves := panel_monitor_lines(theme):     # last: it restarts plasmashell
+        s += ["if (( LAYOUT )); then", *("  " + line for line in moves), "fi"]
     if theme.konsole:
         s.append(f"kwriteconfig6 --file konsolerc --group 'Desktop Entry' --key DefaultProfile "
                  f"{q(theme.slug + '.profile')}")
@@ -644,6 +739,8 @@ def _follow_lines(theme: Theme) -> list[str]:
         for app in ("firefox", "thunderbird"):
             if getattr(t.apps, app):
                 s.append(f"if (( BROWSERS )); then cp {src}/apps/{app}/{mozilla.FILE} {d}/{app}.css; fi")
+        if t.lighting.generate:
+            s.append(f"if (( LIGHTING )); then echo {shlex.quote(lighting.args(t))} > {d}/lighting; fi")
     s += [
         f"if {has_systemd}; then",
         f"  mkdir -p {sysd}",
@@ -675,6 +772,8 @@ def system_payload(theme: Theme) -> dict[str, list[str]]:
         out["login"] = login
     if theme.boot_splash.generate:
         out["boot"] = ["boot"]
+    if theme.boot_menu.generate:
+        out["bootmenu"] = ["bootmenu"]
     return out
 
 
@@ -779,6 +878,11 @@ def _system_lines(theme: Theme, out: Path) -> list[str]:
     if theme.boot_splash.generate:
         s += part("boot", "boot splash", "BOOT", "--no-boot", "command -v plymouth-set-default-theme >/dev/null",
                   "Plymouth is not installed: boot splash left as is")
+    if theme.boot_menu.generate:
+        s += part("bootmenu", "boot menu", "BOOT", "--no-boot",
+                  "command -v limine >/dev/null || command -v grub-mkconfig >/dev/null || "
+                  "command -v grub2-mkconfig >/dev/null || [[ -f /etc/default/grub ]]",
+                  "Neither Limine nor GRUB is installed: boot menu left as is")
     s += [
         "if (( ${#PARTS[@]} )); then",
         '  echo "==> asking for the admin password (${PARTS[*]})"',

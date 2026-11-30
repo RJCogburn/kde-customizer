@@ -98,6 +98,8 @@ class StartPage(QWidget):
     install_shared = Signal()        # a theme someone exported (.tar.gz)
     choose_ai = Signal()             # first run: pick the AI for Design with AI
     about = Signal()
+    gallery = Signal()               # themes other people shared
+    playlist = Signal()              # themes taking turns on a schedule
     update = Signal()                # update to the new version
 
     def __init__(self):
@@ -214,6 +216,10 @@ class StartPage(QWidget):
              "Pick an image (a photo, artwork, a wallpaper): the theme takes its colors and uses it as the wallpaper"),
             ("Open…", "document-open", self.open_file,
              "Open a theme file (.toml) — or drop one, or a shared .tar.gz, on this window"),
+            ("Theme gallery…", "get-hot-new-stuff", self.gallery,
+             "Browse themes other people made and install one"),
+            ("Theme playlist…", "media-playlist-repeat", self.playlist,
+             "Let your themes take turns: a different one every day, hour or week"),
             ("Install a shared theme…", "document-import", self.install_shared,
              "Install a theme someone exported for you (.tar.gz)"),
             ("Installed themes…", "preferences-desktop-theme-global", self.manage,

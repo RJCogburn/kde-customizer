@@ -169,3 +169,49 @@ def test_versioned_appimage_name_follows_and_launchers_are_repointed(tmp_path, m
     assert new.name == f"KDE_Customizer-{NEW}-x86_64.AppImage" and new.read_bytes() == b"new"
     assert list(app.parent.iterdir()) == [new]
     assert str(new) in menu.read_text() and str(new) in unit.read_text() and str(app) not in unit.read_text()
+
+
+def test_release_notes_since_a_version(monkeypatch):
+    rels = [{"tag_name": v, "body": f"notes {v}"} for v in ("v0.1.40", "v0.1.35", "v0.1.33", "v0.1.30")]
+    rels.append({"tag_name": "v0.1.36", "body": "draft", "draft": True})
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = json.dumps(rels).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+    srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        notes = updates.notes_since("0.1.31", "0.1.35", url=f"http://127.0.0.1:{srv.server_port}/releases")
+    finally:
+        srv.shutdown()
+    assert notes == [("0.1.35", "notes v0.1.35"), ("0.1.33", "notes v0.1.33")]
+
+
+@pytest.mark.skipif(not pyside6(), reason="needs PySide6")
+def test_whats_new_shows_once_after_an_update(qapp, monkeypatch):
+    from PySide6.QtCore import QSettings
+    from kdecustomizer.gui import whats_new
+    s = QSettings("kdecustomizer", "kdec-gui")
+    s.remove(whats_new.KEY)
+    assert whats_new.pending() is None                      # first run: nothing to show
+    s.setValue(whats_new.KEY, "0.0.1")
+    assert whats_new.pending() == "0.0.1"                   # updated since: show it…
+    assert whats_new.pending() is None                      # …once
+    monkeypatch.setattr(updates, "notes_since", lambda old: [("9.9.9", "- **Big** thing")])
+    d = whats_new.WhatsNewDialog("0.0.1")
+    import time
+    from PySide6.QtCore import QCoreApplication
+    for _ in range(100):
+        QCoreApplication.processEvents()
+        if "Big" in d.text.toPlainText():
+            break
+        time.sleep(0.02)
+    assert "Big thing" in d.text.toPlainText()
+    d.done(0)

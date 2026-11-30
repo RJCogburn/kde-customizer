@@ -40,6 +40,9 @@ class Editing:
         self.b_text.setText(t.boot_splash.text)
         self.b_background.setEnabled(t.boot_splash.generate)
         self.b_text.setEnabled(t.boot_splash.generate)
+        self.bm_generate.setChecked(t.boot_menu.generate)
+        self.bm_background.setCurrentText(t.boot_menu.background)
+        self.bm_background.setEnabled(t.boot_menu.generate)
         self.l_generate.setChecked(t.login_screen.generate)
         self.l_background.setCurrentText(t.login_screen.background)
         self.l_clock.setChecked(t.login_screen.clock)
@@ -84,10 +87,13 @@ class Editing:
         self._deco_generate_toggled(d.generate)
         for k, ff in self.fonts.items():
             ff.edit.setText(getattr(t.fonts, k))
+        self.font_bundle.setChecked(t.fonts.bundle)
         self._fill_panel_list()
         self._tweaks_to_form(t.tweaks)
         self._motion_to_form(t)
         self.text_opposite.setText(t.light_dark.wallpaper)
+        for n, edit in self.screen_wp.items():
+            edit.setText(getattr(t.screens, f"wallpaper_{n}"))
         self.text_opposite.setEnabled(t.light_dark.auto)
         self.icons_tab.load(t)
         self.text["icons"].setEnabled(not t.iconset.generate)
@@ -114,6 +120,8 @@ class Editing:
         t.boot_splash.generate = self.b_generate.isChecked()
         t.boot_splash.background = self.b_background.currentText()
         t.boot_splash.text = self.b_text.text().strip()
+        t.boot_menu.generate = self.bm_generate.isChecked()
+        t.boot_menu.background = self.bm_background.currentText()
         t.login_screen.generate = self.l_generate.isChecked()
         t.login_screen.background = self.l_background.currentText()
         t.login_screen.clock = self.l_clock.isChecked()
@@ -141,6 +149,8 @@ class Editing:
         t.tweaks = self._tweaks_from_form()
         self._motion_from_form(t)
         t.light_dark.wallpaper = self.text_opposite.text().strip()
+        for n, edit in self.screen_wp.items():
+            setattr(t.screens, f"wallpaper_{n}", edit.text().strip())
         for k, w in self.deco.items():
             setattr(t.decoration, k, w.text().strip())
         d = t.decoration
@@ -152,6 +162,7 @@ class Editing:
         d.button_style = self.d_style.currentText()
         for k, ff in self.fonts.items():
             setattr(t.fonts, k, ff.edit.text().strip())
+        t.fonts.bundle = self.font_bundle.isChecked()
         self.icons_tab.store(t)
         return t
 

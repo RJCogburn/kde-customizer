@@ -207,7 +207,7 @@ class Preview(QWidget):
         self._popup_rect = None
         if self.popup == "dialog":
             self._dialog(p, self._app_rect)
-        for panel in t.panels:
+        for panel in (x for x in t.panels if x.monitor == 1):     # the preview is the first monitor
             self._panel(p, panel)
         if self.popup in self._anchors:
             box, loc = self._anchors[self.popup]
@@ -387,7 +387,7 @@ class Preview(QWidget):
     def _usable_area(self) -> QRectF:
         """The canvas minus the panels: where windows go."""
         r = QRectF(0, 0, W, H)
-        for panel in self.theme.panels:
+        for panel in (p for p in self.theme.panels if p.monitor == 1):
             pr, _ = self._panel_rect(panel)
             if panel.location == "bottom":
                 r.setBottom(min(r.bottom(), pr.top()))

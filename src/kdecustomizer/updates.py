@@ -61,6 +61,19 @@ def release(timeout: float = 6.0, url: str | None = None) -> dict:
                        if "name" in a and "browser_download_url" in a}}
 
 
+def notes_since(old: str, new: str = __version__, timeout: float = 8.0, url: str | None = None) \
+        -> list[tuple[str, str]]:
+    """[(version, release notes as Markdown)] of the releases after `old` up to `new`, newest first."""
+    with _get(url or API.removesuffix("/latest") + "?per_page=30", timeout) as r:
+        data = json.load(r)
+    out = []
+    for rel in data:
+        v = str(rel.get("tag_name", "")).lstrip("v")
+        if v and newer(v, old) and not newer(v, new) and not rel.get("draft") and not rel.get("prerelease"):
+            out.append((v, str(rel.get("body") or "")))
+    return sorted(out, key=lambda vb: parse(vb[0]), reverse=True)
+
+
 def latest(timeout: float = 6.0, url: str | None = None) -> tuple[str, str]:
     """(version, release page) of the newest release."""
     r = release(timeout, url)

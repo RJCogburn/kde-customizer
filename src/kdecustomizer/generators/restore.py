@@ -37,7 +37,7 @@ FILES = [
     "$CONF/kitty/kitty.conf", "$CONF/kitty/kde-customizer-theme.conf",
     "$CONF/ghostty/config", "$CONF/ghostty/config.ghostty",
     "$CONF/alacritty/alacritty.toml", "$CONF/alacritty/kde-customizer.toml",
-    "$CONF/helix/config.toml",
+    "$CONF/helix/config.toml", "$CONF/starship.toml", "$CONF/fastfetch/config.jsonc",
 ]
 LAYOUT_FILES = ["$CONF/plasma-org.kde.plasma.desktop-appletsrc", "$CONF/plasmashellrc"]
 KEEP = 10
@@ -45,6 +45,15 @@ KEEP = 10
 # "<wallpaper plugin>|<image, for the image plugin>"
 _WALLPAPER_JS = ('var d = desktops()[0]; d.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"]; '
                  'print(d.wallpaperPlugin + "|" + (d.wallpaperPlugin == "org.kde.image" ? d.readConfig("Image") : ""))')
+
+
+_SCREENS_JS = ('var out = []; desktops().forEach(function (d) { if (d.wallpaperPlugin == "org.kde.image") { '
+               'd.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"]; '
+               'out.push([d.screen, d.readConfig("Image")]); } }); print(JSON.stringify(out))')
+_SCREENS_RESTORE = ('desktops().forEach(function (d) { M.forEach(function (e) { if (e[0] == d.screen && e[1]) { '
+                    'd.wallpaperPlugin = "org.kde.image"; '
+                    'd.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"]; '
+                    'd.writeConfig("Image", e[1]); } }); });')
 
 
 def keys(theme: Theme) -> list[tuple[str, tuple[str, ...], str]]:
@@ -66,6 +75,19 @@ def _q(s: str) -> str:
     if s.startswith("$CONF/"):
         return '"$CONF"/' + shlex.quote(s[len("$CONF/"):])
     return shlex.quote(s)
+
+
+def _screen_lines() -> list[str]:
+    """Each monitor's own image (the theme gives other monitors their own wallpaper)."""
+    q = shlex.quote
+    ev = "qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript"
+    return [
+        f'SW="$({ev} {q(_SCREENS_JS)} 2>/dev/null || true)"',
+        'if [[ "$SW" == "["* ]]; then',
+        f'  JS="var M = $SW; "{q(_SCREENS_RESTORE)}',
+        f'  echo "{ev} $(printf %q "$JS") >/dev/null 2>&1 || true" >> "$R"',
+        "fi",
+    ]
 
 
 def _effect_lines(theme: Theme) -> list[str]:
@@ -180,6 +202,7 @@ def script(theme: Theme) -> str:
         '    echo "qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript $(printf %q "$JS") '
         '>/dev/null 2>&1 || true" >> "$R"',
         "  fi",
+        *("  " + line for line in (_screen_lines() if theme.screens.items() else [])),
         "fi",
         "",
         *_effect_lines(theme),

@@ -1,0 +1,44 @@
+{
+ "themes": [
+  {
+   "folder": "dusk-dunes",
+   "name": "Dusk Dunes",
+   "author": "kde-customizer",
+   "description": "Warm sand and ember orange on a deep desert night; soft animations",
+   "dark": true,
+   "files": [
+    "theme.toml"
+   ]
+  },
+  {
+   "folder": "arctic-glass",
+   "name": "Arctic Glass",
+   "author": "kde-customizer",
+   "description": "Cool white glass with an icy blue accent; translucent panels and blur",
+   "dark": false,
+   "files": [
+    "theme.toml"
+   ]
+  },
+  {
+   "folder": "neon-arcade",
+   "name": "Neon Arcade",
+   "author": "kde-customizer",
+   "description": "Midnight purple with hot pink neon: glitch animations, an animated grid wallpaper and RGB lighting to match",
+   "dark": true,
+   "files": [
+    "theme.toml"
+   ]
+  },
+  {
+   "folder": "moss-library",
+   "name": "Moss Library",
+   "author": "kde-customizer",
+   "description": "Quiet moss green and parchment for reading and writing; dock-style panel",
+   "dark": true,
+   "files": [
+    "theme.toml"
+   ]
+  }
+ ]
+}

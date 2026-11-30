@@ -40,12 +40,17 @@ class PanelsPage(FormHelpers):
         f = QFormLayout(self.panel_box)
         self.p_location = QComboBox()
         self.p_location.addItems(["bottom", "top", "left", "right"])
+        self.p_monitor = QComboBox()
+        self.p_monitor.addItems(["First", "Second", "Third", "Fourth"])
+        self.p_monitor.setToolTip("Which monitor this panel is on (with “Replace panels”). The preview shows the "
+                                  "first monitor's panels.")
         self.p_height = QSpinBox(minimum=20, maximum=120, suffix=" px")
         self.p_floating = QCheckBox("Floating")
         self.p_align = QComboBox()
         self.p_align.addItems(["left", "center", "right"])
         self.p_length = QComboBox()
         self.p_length.addItems(["fill", "fit"])
+        f.addRow("Monitor", self.p_monitor)
         f.addRow("Position", self.p_location)
         f.addRow("Thickness", self.p_height)
         f.addRow(self.p_floating)
@@ -54,6 +59,7 @@ class PanelsPage(FormHelpers):
         for w in (self.p_location, self.p_align, self.p_length):
             w.currentTextChanged.connect(self._panel_edited)
         self.p_height.valueChanged.connect(self._panel_edited)
+        self.p_monitor.currentIndexChanged.connect(self._panel_edited)
         self.p_floating.toggled.connect(self._panel_edited)
 
         self.p_widgets = QListWidget()
@@ -107,7 +113,8 @@ class PanelsPage(FormHelpers):
         self.statusBar().showMessage(msg[:1].upper() + msg[1:], 6000)
 
     def _panel_label(self, p: spec.Panel) -> str:
-        return f"{p.location.title()} panel · {p.height}px{' · floating' if p.floating else ''}"
+        where = f" · monitor {p.monitor}" if p.monitor > 1 else ""
+        return f"{p.location.title()} panel · {p.height}px{' · floating' if p.floating else ''}{where}"
 
     def _fill_panel_list(self, select: int = 0) -> None:
         """List the theme's panels and select one."""
@@ -128,6 +135,7 @@ class PanelsPage(FormHelpers):
         p = self.theme.panels[row]
         self._loading, was = True, self._loading
         self.p_location.setCurrentText(p.location)
+        self.p_monitor.setCurrentIndex(p.monitor - 1)
         self.p_height.setValue(p.height)
         self.p_floating.setChecked(p.floating)
         self.p_align.setCurrentText(p.alignment)
@@ -143,6 +151,7 @@ class PanelsPage(FormHelpers):
             return
         p = self.theme.panels[row]
         p.location = self.p_location.currentText()
+        p.monitor = self.p_monitor.currentIndex() + 1
         p.height = self.p_height.value()
         p.floating = self.p_floating.isChecked()
         p.alignment = self.p_align.currentText()
@@ -152,7 +161,7 @@ class PanelsPage(FormHelpers):
         self.changed()
 
     def _add_panel(self) -> None:
-        used = {p.location for p in self.theme.panels}
+        used = {p.location for p in self.theme.panels if p.monitor == 1}
         loc = next((l for l in ("bottom", "top", "left", "right") if l not in used), "top")
         self.theme.panels.append(spec.Panel(location=loc, widgets=[] if self.theme.panels else spec.Panel().widgets))
         self._fill_panel_list(len(self.theme.panels) - 1)

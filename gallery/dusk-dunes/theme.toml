@@ -1,0 +1,160 @@
+id = "org.kdecustomizer.duskdunes"
+name = "Dusk Dunes"
+author = "kde-customizer"
+description = "Warm sand and ember orange on a deep desert night; soft animations"
+version = "1.0"
+icons = "breeze-dark"
+cursors = "breeze_cursors"
+widget_style = "Breeze"
+plasma_style = "default"
+splash = "org.kde.Breeze"
+wallpaper = ""
+konsole = true
+
+[palette]
+background = "#1d1915"
+surface = "#29231d"
+foreground = "#f0e6d8"
+accent = "#e0913a"
+positive = "#8fbf5f"
+neutral = "#e8c25a"
+negative = "#e5674f"
+link = ""
+visited = ""
+
+[plasma]
+generate = true
+blur = true
+adaptive_transparency = true
+radius = 6
+opacity = 0.85
+outline = false
+
+[iconset]
+generate = false
+base = "Papirus-Dark"
+signature = "none"
+style = ""
+signature_dir = ""
+app_icons = "keep"
+custom_dir = ""
+
+[cursorset]
+generate = false
+base = "breeze_cursors"
+fill = "background"
+busy = "base"
+
+[widgets]
+generate = false
+radius = 4
+
+[decoration]
+library = "org.kde.breeze"
+theme = "Breeze"
+buttons_left = "M"
+buttons_right = "IAX"
+generate = false
+radius = 8
+title_height = 30
+title_align = "center"
+border = 2
+button_style = "glyph"
+
+[splash_screen]
+generate = false
+background = "gradient"
+text = ""
+
+[login_screen]
+generate = false
+background = "wallpaper"
+clock = true
+sddm_theme = "generated"
+
+[lock_screen]
+generate = false
+background = "wallpaper"
+clock = true
+media_controls = true
+timeout = 5
+grace = 5
+on_resume = true
+
+[boot_splash]
+generate = false
+background = "gradient"
+text = ""
+
+[sounds]
+generate = true
+style = "ambient"
+volume = 0.8
+custom_dir = ""
+theme = ""
+
+[animations]
+generate = true
+open_close = "pop"
+duration = 240
+minimize = "squash"
+desktop_switch = "slide"
+wobbly = false
+length = 1.0
+
+[live_wallpaper]
+generate = false
+style = "aurora"
+speed = 1.0
+pause = true
+
+[screens]
+wallpaper_2 = ""
+wallpaper_3 = ""
+wallpaper_4 = ""
+
+[lighting]
+generate = false
+color = "accent"
+custom = ""
+effect = "static"
+darkmount = true
+openrgb = true
+
+[gtk]
+generate = true
+flatpak = false
+
+[apps]
+kitty = true
+alacritty = true
+wezterm = true
+ghostty = true
+vscode = true
+firefox = true
+thunderbird = true
+kate = true
+neovim = true
+helix = true
+jetbrains = true
+
+[light_dark]
+auto = false
+wallpaper = ""
+
+[fonts]
+general = ""
+fixed = ""
+small = ""
+toolbar = ""
+menu = ""
+window_title = ""
+
+[[panels]]
+location = "bottom"
+monitor = 1
+height = 44
+floating = true
+alignment = "center"
+length_mode = "fill"
+widgets = ["org.kde.plasma.kickoff", "org.kde.plasma.icontasks", "org.kde.plasma.marginsseparator", "org.kde.plasma.systemtray", "org.kde.plasma.digitalclock", "org.kde.plasma.showdesktop"]

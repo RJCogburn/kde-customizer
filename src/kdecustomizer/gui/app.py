@@ -158,6 +158,8 @@ class Main(ThemePage, ColorsPage, DesktopPage, PanelsPage, FontsPage, MotionPage
         self.start.install_shared.connect(lambda: self.install_shared(None))
         self.start.choose_ai.connect(self._choose_ai)
         self.start.about.connect(self.about)
+        self.start.gallery.connect(self.gallery)
+        self.start.playlist.connect(self.theme_playlist)
         self.start.update.connect(self.update_app)
         self.setAcceptDrops(True)
         self.stack = QStackedWidget()
@@ -183,6 +185,7 @@ class Main(ThemePage, ColorsPage, DesktopPage, PanelsPage, FontsPage, MotionPage
 
         self.to_form()
         QTimer.singleShot(1500, self._check_updates)
+        QTimer.singleShot(800, self._whats_new)
         if path:
             self.load(Path(path))
         if self.path:
@@ -190,6 +193,23 @@ class Main(ThemePage, ColorsPage, DesktopPage, PanelsPage, FontsPage, MotionPage
         else:
             self.show_start()
         self._update_title()
+
+    def gallery(self):
+        """Theme gallery: install one of the themes other people shared and open it."""
+        from .gallery_dialog import GalleryDialog
+        dlg = GalleryDialog(self)
+        dlg.installed.connect(lambda p: self._open_path(Path(p)))
+        dlg.exec()
+
+    def theme_playlist(self):
+        from .playlist_dialog import PlaylistDialog
+        PlaylistDialog(self, str(self.path) if self.path else None).exec()
+
+    def _whats_new(self):
+        """Once after an update: the release notes since the version last run."""
+        from .whats_new import WhatsNewDialog, pending
+        if (old := pending()):
+            WhatsNewDialog(old, self).show()
 
     def _choose_ai(self):
         self.ai.settings()

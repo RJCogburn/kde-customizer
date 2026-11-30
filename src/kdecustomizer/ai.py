@@ -240,9 +240,13 @@ color scheme, Plasma style, Konsole scheme, global theme package, panel layout a
   disk-unlock password prompt), `background` gradient | solid, `text` ("" = the theme name). Installing asks for
   the admin password and rebuilds the initramfs, so only enable it when asked.
 - `[apps]` kitty / alacritty / wezterm / ghostty / vscode / firefox / thunderbird / kate / neovim / helix /
-  jetbrains (all true by default): matching
-  terminal, editor, browser and mail themes from the same colors, applied only where the app is installed.
+  jetbrains / discord / spotify / obsidian / telegram (all true by default): matching terminal, editor, browser,
+  mail, chat, music and notes themes from the same colors, applied only where the app is installed.
   Leave them unless asked.
+- `[lighting] generate = true` lights a be quiet! Dark Mount keyboard and OpenRGB devices (`color` accent | custom
+  with `custom = "#rrggbb"`, `effect` static | breathing | wave). Only when asked about RGB/keyboard lighting.
+- `[[panels]] monitor = 2` puts a panel on the second monitor; `[screens] wallpaper_2/3/4` give other monitors
+  their own wallpaper. Only when asked about several monitors.
 - `[sounds] generate = true` makes a sound theme (login/logout, notifications, warnings, errors, devices, battery,
   trash, screenshots…) synthesized to fit the theme: `style` auto (from the palette) | soft (bells) | crisp
   (mallets) | retro (chiptune) | ambient (slow pads), `volume` 0.1..1.0. Leave `custom_dir` as it is. With

@@ -60,9 +60,14 @@ class ColorsPage(FormHelpers):
         var = QPushButton(QIcon.fromTheme("color-management"), "Variations…")
         var.setToolTip("Nearby palettes (accent turned, warmer, cooler, more contrast…) as previews to pick from")
         var.clicked.connect(self.palette_variations)
+        acc = QPushButton(QIcon.fromTheme("preferences-desktop-accessibility"), "Accessible version…")
+        acc.setToolTip("A new theme from this one: stronger contrast (text 7:1), larger text and cursor, solid "
+                       "panels with clear edges, calmer motion")
+        acc.clicked.connect(self.accessible_version)
         row = QHBoxLayout()
         row.addWidget(pick)
         row.addWidget(var)
+        row.addWidget(acc)
         row.addStretch()
         v.addLayout(row)
         self.contrast = QLabel()
@@ -71,6 +76,16 @@ class ColorsPage(FormHelpers):
         v.addWidget(self.contrast)
         v.addStretch()
         return scroll(page)
+
+    def accessible_version(self) -> None:
+        """Open the accessible version of the current theme as a new, unsaved theme."""
+        from ... import accessible
+        if not self._confirm_discard():
+            return
+        t = accessible.make(self.from_form())
+        self.path = None
+        self._fresh(t, True)
+        self.statusBar().showMessage(f"{t.name}: save it to keep it, Apply to use it", 8000)
 
     def _update_contrast(self) -> None:
         """Contrast ratio next to the text/accent fields, red when too low to read."""

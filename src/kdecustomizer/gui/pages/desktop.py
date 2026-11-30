@@ -65,6 +65,19 @@ class DesktopPage(FormHelpers):
         row.addWidget(self.text_opposite)
         row.addWidget(browse)
         f.addRow("Light/dark other", row)
+        self.screen_wp = {}
+        for n, label in ((2, "Second monitor"), (3, "Third monitor"), (4, "Fourth monitor")):
+            row = QHBoxLayout()
+            edit = QLineEdit(placeholderText="the same image")
+            edit.setToolTip(f"The {label.lower()}'s own wallpaper (cropped to fit it)")
+            edit.textChanged.connect(self.changed)
+            browse = QPushButton(QIcon.fromTheme("document-open"), "")
+            browse.setToolTip("Choose image…")
+            browse.clicked.connect(lambda _=False, e=edit: self.pick_wallpaper(e))
+            row.addWidget(edit)
+            row.addWidget(browse)
+            f.addRow(label, row)
+            self.screen_wp[n] = edit
 
     def _desktop_plasma_style(self, v) -> None:
         """Desktop › Plasma style."""
@@ -144,7 +157,7 @@ class DesktopPage(FormHelpers):
 
     def _desktop_other_apps(self, v) -> None:
         """Desktop › Other terminals and editors."""
-        f = self._group("Other terminals and editors", v)
+        f = self._group("Other apps", v)
         note = QLabel("Matching colors for these apps, when they are installed.")
         note.setWordWrap(True)
         note.setStyleSheet("color: palette(placeholder-text)")
@@ -166,6 +179,13 @@ class DesktopPage(FormHelpers):
             ("helix", "Helix", "A theme, set in ~/.config/helix/config.toml"),
             ("jetbrains", "JetBrains IDEs", "An editor color scheme for each IDE; pick it in Settings › Editor › "
                                             "Color Scheme"),
+            ("discord", "Discord (Vesktop / Vencord / BetterDiscord)", "A CSS theme; turned on in Vesktop and "
+                                                                       "Vencord, pick it in BetterDiscord"),
+            ("spotify", "Spotify (Spicetify)", "A Spicetify color scheme, applied when spicetify is installed"),
+            ("obsidian", "Obsidian", "A CSS snippet in each vault, turned on"),
+            ("telegram", "Telegram Desktop", "A theme file; open it in Telegram to use it"),
+            ("starship", "Starship prompt", "A palette in starship.toml (also the standard color names)"),
+            ("fastfetch", "fastfetch", "Colors, only when fastfetch has no config of its own"),
         ]:
             c = QCheckBox(label)
             c.setToolTip(tip)
@@ -232,6 +252,16 @@ class DesktopPage(FormHelpers):
         self.b_text = QLineEdit(placeholderText="the theme name")
         self.b_text.textChanged.connect(self.changed)
         f.addRow("Text", self.b_text)
+        self.bm_generate = QCheckBox("Boot menu in the palette (Limine or GRUB)")
+        self.bm_generate.setToolTip("The boot loader's menu before the splash: colors, the theme name and optionally "
+                                    "the wallpaper. Installing asks for the admin password; it says how to go back.")
+        self.bm_generate.toggled.connect(self.changed)
+        self.bm_generate.toggled.connect(lambda on: self.bm_background.setEnabled(on))
+        f.addRow(self.bm_generate)
+        self.bm_background = QComboBox()
+        self.bm_background.addItems(list(spec.BootMenu.BACKGROUNDS))
+        self.bm_background.currentTextChanged.connect(self.changed)
+        f.addRow("Menu background", self.bm_background)
 
     def _desktop_login_screen(self, v) -> None:
         """Desktop › Login screen."""

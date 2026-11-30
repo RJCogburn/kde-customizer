@@ -82,7 +82,7 @@ def render(theme: Theme, previews_dir: Path) -> bool:
     pv.show_theme(theme)
     full = pv.grab().toImage()
     # cut to 16:9 on the side without panels, so the theme's panels stay whole
-    edges = {pnl.location for pnl in theme.panels}
+    edges = {pnl.location for pnl in theme.panels if pnl.monitor == 1}
     spare = full.height() - 1080
     top = 0 if "top" in edges and "bottom" not in edges else spare if "bottom" in edges and "top" not in edges \
         else spare // 2

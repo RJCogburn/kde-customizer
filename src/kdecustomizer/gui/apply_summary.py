@@ -26,7 +26,7 @@ def parts(theme: spec.Theme) -> list[tuple[str, str, str]]:
     if theme.gtk.generate:
         out.append(("gtk", "GNOME / GTK app colors", "~/.config/gtk-4.0"))
     terms = [n for n, on in [("kitty", a.kitty), ("Ghostty", a.ghostty), ("WezTerm", a.wezterm),
-                             ("Alacritty", a.alacritty)] if on]
+                             ("Alacritty", a.alacritty), ("Starship", a.starship), ("fastfetch", a.fastfetch)] if on]
     if terms:
         out.append(("terminals", "Terminal colors", ", ".join(terms) + " (where installed)"))
     moz = [n for n, on in [("Firefox", a.firefox), ("Thunderbird", a.thunderbird)] if on]
@@ -38,20 +38,30 @@ def parts(theme: spec.Theme) -> list[tuple[str, str, str]]:
            if on]
     if eds:
         out.append(("editors", "Editor colors", ", ".join(eds) + " (where installed)"))
+    more = [n for n, on in [("Discord", a.discord), ("Spotify", a.spotify), ("Obsidian", a.obsidian),
+                             ("Telegram", a.telegram)] if on]
+    if more:
+        out.append(("apps", "Chat, music and notes app colors", ", ".join(more) + " (where installed)"))
     if theme.lock_screen.generate:
         out.append(("lock", "Lock screen", "background, clock, when it locks"))
     if theme.sounds_name:
         out.append(("sounds", "System sounds", "made for this theme" if theme.sounds.generate else theme.sounds_name))
     if theme.animations.generate:
         out.append(("animations", "Window animations", f"{theme.animations.open_close} when windows open and close"))
+    if theme.lighting.generate:
+        who = [n for n, on in (("Dark Mount", theme.lighting.darkmount), ("OpenRGB", theme.lighting.openrgb)) if on]
+        out.append(("lighting", "Keyboard and RGB lighting", f"{theme.lighting.effect}, " + ", ".join(who)
+                    + " (where installed)"))
     n = sum(len(kv) for groups in theme.tweaks.values() for kv in groups.values())
     if n:
         out.append(("tweaks", f"Tweaks ({n} setting{'s' if n != 1 else ''})", "effects and window behavior"))
     if theme.login_screen.generate:
         out.append(("login", "Login screen", "system-wide: asks for your admin password if it changed"))
-    if theme.boot_splash.generate:
-        out.append(("boot", "Boot splash",
-                    "system-wide: admin password, and rebuilding the boot image takes a minute"))
+    if theme.boot_splash.generate or theme.boot_menu.generate:
+        what = " and ".join(n for n, on in (("Boot splash", theme.boot_splash.generate),
+                                            ("boot menu", theme.boot_menu.generate)) if on)
+        out.append(("boot", what, "system-wide: admin password"
+                    + (", and rebuilding the boot image takes a minute" if theme.boot_splash.generate else "")))
     return out
 
 
@@ -88,6 +98,7 @@ class ApplySummary(QDialog):
         super().__init__(parent)
         self.setWindowTitle("Apply to desktop")
         self.theme = theme
+        self.parts_here = set(build.system_payload(theme))
         try:
             self.unchanged = build.unchanged_system_parts(theme, built) if built else set()
         except OSError:
@@ -165,9 +176,10 @@ class ApplySummary(QDialog):
 
     def password_parts(self) -> list[str]:
         """System-wide parts that will ask for the admin password this time."""
-        names = {"login": "login screen", "boot": "boot splash"}
-        return [names[k] for k in ("login", "boot")
-                if k in self.boxes and self.boxes[k].isChecked() and k not in self.unchanged]
+        names = {"login": "login screen", "boot": "boot splash", "bootmenu": "boot menu"}
+        box = {"login": "login", "boot": "boot", "bootmenu": "boot"}
+        return [names[k] for k in ("login", "boot", "bootmenu") if k in self.parts_here
+                and box[k] in self.boxes and self.boxes[box[k]].isChecked() and k not in self.unchanged]
 
     def needs_password(self) -> bool:
         return bool(self.password_parts())
