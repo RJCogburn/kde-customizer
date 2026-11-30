@@ -5,6 +5,8 @@ What changed in each release of KDE Customizer. Downloads for every version are 
 
 ## Unreleased
 
+## 0.1.34 — 2026-11-29
+
 - **Panels on any monitor, and a wallpaper per monitor:** each panel has a Monitor setting (with Replace panels),
   and the second to fourth monitors can have their own wallpaper. From my desktop now reads every monitor's panels
   and wallpapers.
