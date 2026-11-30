@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import __version__, spec, system
+from ..i18n import _
 from .about import AboutDialog
 from .ai_panel import AIPanel
 from .compare import CompareView
@@ -50,18 +51,18 @@ class Main(ThemePage, ColorsPage, DesktopPage, PanelsPage, FontsPage, MotionPage
 
         self.preview = Preview()
         self.tabs = Sections()
-        self.tabs.addTab(self._theme_tab(), "Theme", "documentinfo")
-        self.tabs.addTab(self._colors_tab(), "Colors", "preferences-desktop-color")
-        self.tabs.addTab(self._desktop_tab(), "Desktop", "preferences-desktop-theme-global")
+        self.tabs.addTab(self._theme_tab(), _("Theme"), "documentinfo")
+        self.tabs.addTab(self._colors_tab(), _("Colors"), "preferences-desktop-color")
+        self.tabs.addTab(self._desktop_tab(), _("Desktop"), "preferences-desktop-theme-global")
         self.icons_tab = IconsTab(lambda: self.theme, lambda: self.path, self._ensure_saved)
         self.icons_tab.changed.connect(self.changed)
         self.icons_tab.icons_changed.connect(self._schedule_icons)
         self.icons_tab.generate.toggled.connect(lambda on: self.text["icons"].setEnabled(not on))
-        self.tabs.addTab(scroll(self.icons_tab), "Icons", "preferences-desktop-icons")
-        self.tabs.addTab(self._panels_tab(), "Panels", "preferences-desktop-plasma")
-        self.tabs.addTab(self._fonts_tab(), "Fonts", "preferences-desktop-font")
-        self.tabs.addTab(self._motion_tab(), "Effects", "preferences-desktop-sound")
-        self.tabs.addTab(self._tweaks_tab(), "Tweaks", "configure")
+        self.tabs.addTab(scroll(self.icons_tab), _("Icons"), "preferences-desktop-icons")
+        self.tabs.addTab(self._panels_tab(), _("Panels"), "preferences-desktop-plasma")
+        self.tabs.addTab(self._fonts_tab(), _("Fonts"), "preferences-desktop-font")
+        self.tabs.addTab(self._motion_tab(), _("Effects"), "preferences-desktop-sound")
+        self.tabs.addTab(self._tweaks_tab(), _("Tweaks"), "configure")
 
         self.ai = AIPanel(lambda: self.from_form())
         self.ai.theme_ready.connect(self._ai_theme)
@@ -160,6 +161,7 @@ class Main(ThemePage, ColorsPage, DesktopPage, PanelsPage, FontsPage, MotionPage
         self.start.about.connect(self.about)
         self.start.gallery.connect(self.gallery)
         self.start.playlist.connect(self.theme_playlist)
+        self.start.sync.connect(self.sync_themes)
         self.start.update.connect(self.update_app)
         self.setAcceptDrops(True)
         self.stack = QStackedWidget()
@@ -201,6 +203,11 @@ class Main(ThemePage, ColorsPage, DesktopPage, PanelsPage, FontsPage, MotionPage
         dlg.installed.connect(lambda p: self._open_path(Path(p)))
         dlg.exec()
 
+    def sync_themes(self):
+        from .sync_dialog import SyncDialog
+        SyncDialog(self).exec()
+        self.start.refresh(recovery=not self._kept)
+
     def theme_playlist(self):
         from .playlist_dialog import PlaylistDialog
         PlaylistDialog(self, str(self.path) if self.path else None).exec()
@@ -237,40 +244,43 @@ class Main(ThemePage, ColorsPage, DesktopPage, PanelsPage, FontsPage, MotionPage
         find.triggered.connect(lambda: (self.finder.setFocus(), self.finder.selectAll())
                                if self.stack.currentIndex() == 1 else None)
         self.addAction(find)
-        self.home_act = act("Start", "go-home", self.show_start, None,
-                            "Recent themes, starting points and installed themes")
-        act("New", "document-new", self.new, QKeySequence.New)
-        act("Open…", "document-open", self.open, QKeySequence.Open)
-        act("From Desktop", "camera-photo", self.from_desktop, None,
-            "Start a theme from your current desktop: colors, styles, fonts, panels and wallpaper")
-        self.save_act = act("Save", "document-save", self.save, QKeySequence.Save,
+        self.home_act = act(_("Start"), "go-home", self.show_start, None,
+                            _("Recent themes, starting points and installed themes"))
+        act(_("New"), "document-new", self.new, QKeySequence.New)
+        act(_("Open…"), "document-open", self.open, QKeySequence.Open)
+        act(_("From Desktop"), "camera-photo", self.from_desktop, None,
+            _("Start a theme from your current desktop: colors, styles, fonts, panels and wallpaper"))
+        self.save_act = act(_("Save"), "document-save", self.save, QKeySequence.Save,
             f"Saves into {system.themes_dir()}/<name>/ the first time")
-        self.saveas_act = act("Save As…", "document-save-as", self.save_as, QKeySequence.SaveAs)
+        self.saveas_act = act(_("Save As…"), "document-save-as", self.save_as, QKeySequence.SaveAs)
         tb.addSeparator()
-        self.undo_act = act("Undo", "edit-undo", self.undo, QKeySequence.Undo, "Undo the last change (Ctrl+Z)")
-        self.redo_act = act("Redo", "edit-redo", self.redo, QKeySequence.Redo, "Redo (Ctrl+Shift+Z)")
+        self.undo_act = act(_("Undo"), "edit-undo", self.undo, QKeySequence.Undo, _("Undo the last change (Ctrl+Z)"))
+        self.redo_act = act(_("Redo"), "edit-redo", self.redo, QKeySequence.Redo, _("Redo (Ctrl+Shift+Z)"))
         for a in (self.undo_act, self.redo_act):
             tb.widgetForAction(a).setToolButtonStyle(Qt.ToolButtonIconOnly)
         tb.addSeparator()
-        self.build_act = act("Build", "run-build", self.do_build, "Ctrl+B", "Write theme files to build/")
-        self.export_act = act("Export…", "document-export", self.export, "Ctrl+E",
-                              "Pack a shareable .tar.gz with the wallpaper (the arrow: for the KDE Store)")
+        self.build_act = act(_("Build"), "run-build", self.do_build, "Ctrl+B", _("Write theme files to build/"))
+        self.export_act = act(_("Export…"), "document-export", self.export, "Ctrl+E",
+                              _("Pack a shareable .tar.gz with the wallpaper (the arrow: for the KDE Store)"))
         menu = QMenu(self)
         menu.addAction(QIcon.fromTheme("document-export"), "Shareable archive (.tar.gz)…", self.export)
         menu.addAction(QIcon.fromTheme("get-hot-new-stuff"), "For the KDE Store…", self.export_store)
+        menu.addAction(QIcon.fromTheme("document-share"), "Share in the gallery…", self.share_gallery)
+        menu.addAction(QIcon.fromTheme("spectacle"), "Screenshot for previews (apply the theme first)",
+                       self.take_screenshot)
         self.export_act.setMenu(menu)
         tb.widgetForAction(self.export_act).setPopupMode(QToolButton.MenuButtonPopup)
         tb.addSeparator()
-        self.with_layout = QCheckBox("Replace panels")
+        self.with_layout = QCheckBox(_("Replace panels"))
         self.with_layout.setToolTip("Also replace your current panels with the theme's panel layout")
         tb.addWidget(self.with_layout)
-        apply = act("Apply to desktop", "dialog-ok-apply", self.apply, "Ctrl+Return",
-                    "Build, install and apply to your live desktop (you get 20 seconds to keep or undo it)")
+        apply = act(_("Apply to desktop"), "dialog-ok-apply", self.apply, "Ctrl+Return",
+                    _("Build, install and apply to your live desktop (you get 20 seconds to keep or undo it)"))
         self.apply_act = apply
         f = apply.font()
         f.setBold(True)
         apply.setFont(f)
-        undo_apply = act("Undo Apply", "edit-undo", self.revert, None,
+        undo_apply = act(_("Undo Apply"), "edit-undo", self.revert, None,
                          "Put the desktop back the way it was before the last Apply (every install takes a restore "
                          "point). The arrow lists earlier ones.")
         menu = QMenu(self)
@@ -278,8 +288,8 @@ class Main(ThemePage, ColorsPage, DesktopPage, PanelsPage, FontsPage, MotionPage
         menu.addAction(QIcon.fromTheme("view-history"), "Earlier versions of my desktop…", self.history)
         undo_apply.setMenu(menu)
         tb.widgetForAction(undo_apply).setPopupMode(QToolButton.MenuButtonPopup)
-        act("Installed…", "preferences-desktop-theme-global", self.manage_themes, None,
-            "See and remove the themes kde-customizer has installed")
+        act(_("Installed…"), "preferences-desktop-theme-global", self.manage_themes, None,
+            _("See and remove the themes kde-customizer has installed"))
         spacer = QWidget()
         spacer.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
         tb.addWidget(spacer)
@@ -354,9 +364,13 @@ class Main(ThemePage, ColorsPage, DesktopPage, PanelsPage, FontsPage, MotionPage
 
 def main() -> int:
     """kdec-gui entry point."""
+    from .. import hostbridge
+    hostbridge.setup()                  # a Flatpak: the host's KDE tools and folders (before Qt reads XDG paths)
     app = QApplication(sys.argv)
     app.setApplicationName("KDE Customizer")
     app.setApplicationVersion(__version__)
+    from . import crash
+    crash.install()
     app.setDesktopFileName("kde-customizer")  # matches kde-customizer.desktop
     ensure_icon_paths()
     app.setWindowIcon(QIcon.fromTheme("preferences-desktop-theme-global"))

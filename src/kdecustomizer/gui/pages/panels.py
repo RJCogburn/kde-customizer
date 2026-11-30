@@ -78,9 +78,63 @@ class PanelsPage(FormHelpers):
         wrow.addWidget(remw)
         f.addRow(wrow)
         v.addWidget(self.panel_box)
+        self._panels_desktop_widgets(v)
+        self._panels_tiling(v)
         self._panels_keeper(v)
         v.addStretch()
         return scroll(page)
+
+    WIDGET_LABELS = {"clock": "Clock", "analog-clock": "Analog clock", "cpu": "CPU", "memory": "Memory",
+                     "network": "Network", "media": "Media player", "notes": "Notes", "weather": "Weather"}
+
+    def _panels_desktop_widgets(self, v) -> None:
+        """Panels › Desktop widgets: a column of widgets on the desktop (with Replace panels)."""
+        f = self._group("Desktop widgets", v)
+        note = QLabel("Placed on the first monitor's desktop when you Apply with “Replace panels”; they take the "
+                      "theme's Plasma style.")
+        note.setWordWrap(True)
+        note.setStyleSheet("color: palette(placeholder-text)")
+        f.addRow(note)
+        from PySide6.QtWidgets import QGridLayout
+        grid = QGridLayout()
+        self.dw_boxes = {}
+        for i, (key, label) in enumerate(self.WIDGET_LABELS.items()):
+            c = QCheckBox(label)
+            c.toggled.connect(self.changed)
+            grid.addWidget(c, i // 2, i % 2)
+            self.dw_boxes[key] = c
+        f.addRow(grid)
+        self.dw_side = QComboBox()
+        self.dw_side.addItems(["right", "left"])
+        self.dw_side.currentTextChanged.connect(self.changed)
+        f.addRow("Side", self.dw_side)
+
+    TILE_PRESETS = [("Leave as it is", ""), ("Halves", "50,50"), ("Thirds", "33,34,33"),
+                     ("Wide center", "25,50,25"), ("Main + side", "65,35"), ("Quarters", "25,25,25,25")]
+
+    def _panels_tiling(self, v) -> None:
+        """Panels › Window tiling: KWin's tile layout per monitor."""
+        f = self._group("Window tiling", v)
+        self.ti_generate = QCheckBox("Set the tile layout of each monitor")
+        self.ti_generate.setToolTip("KWin's tiles (Meta+T to edit them; drag a window with Shift held to drop it "
+                                    "into a tile). Widths in percent, e.g. 25,50,25 for a wide center column.")
+        self.ti_generate.toggled.connect(self.changed)
+        self.ti_generate.toggled.connect(lambda on: [w.setEnabled(on) for w in self.ti_mon])
+        f.addRow(self.ti_generate)
+        self.ti_mon = []
+        for n in (1, 2, 3, 4):
+            c = QComboBox(editable=True)
+            for label, val in self.TILE_PRESETS:
+                c.addItem(f"{label} ({val})" if val else label, val)
+            c.lineEdit().setPlaceholderText("leave as it is, or widths like 25,50,25")
+            c.currentTextChanged.connect(self.changed)
+            f.addRow(("First", "Second", "Third", "Fourth")[n - 1] + " monitor", c)
+            self.ti_mon.append(c)
+
+    def _tiling_value(self, c) -> str:
+        text = c.currentText().strip()
+        i = c.findText(text)
+        return c.itemData(i) if i >= 0 else text
 
     def _panels_keeper(self, v) -> None:
         """Panels › Multiple monitors: the panel keeper (a setting of this computer, not of the theme)."""

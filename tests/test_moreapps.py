@@ -20,7 +20,7 @@ def test_generated_files():
     with zipfile.ZipFile(io.BytesIO(f["telegram/Chat.tdesktop-theme"])) as z:
         text = z.read("colors.tdesktop-theme").decode()
     assert text.startswith("windowBg: #") and "activeButtonBg" in text
-    t.apps.discord = t.apps.spotify = t.apps.obsidian = t.apps.telegram = False
+    t.apps.discord = t.apps.spotify = t.apps.obsidian = t.apps.telegram = t.apps.heroic = False
     assert moreapps.files(t) == {} and moreapps.lines(t) == []
 
 
@@ -53,3 +53,18 @@ def test_install_into_fake_apps(tmp_path):
     sh = (out / "install.sh").read_text()
     assert "--no-apps" in sh
     subprocess.run(["bash", "-n", str(out / "install.sh")], check=True)
+
+
+def test_heroic(tmp_path):
+    t = spec.Theme(name="Games")
+    css = moreapps.heroic(t)
+    assert "body.kde-customizer {" in css and "--accent:" in css and "--body-background:" in css
+    out = build.build(t, tmp_path / "out")
+    conf, data = tmp_path / "conf", tmp_path / "data"
+    (conf / "heroic").mkdir(parents=True)
+    own = tmp_path / "mythemes"
+    own.mkdir()
+    (conf / "heroic/config.json").write_text(json.dumps({"defaultSettings": {"customThemesPath": str(own)}}))
+    script = "\n".join([f'DIR="{out}"', f'CONF="{conf}"', f'DATA="{data}"', f'HOME="{tmp_path}"', *moreapps.lines(t)])
+    r = subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=True)
+    assert (own / "kde-customizer.css").is_file() and "pick kde-customizer" in r.stdout

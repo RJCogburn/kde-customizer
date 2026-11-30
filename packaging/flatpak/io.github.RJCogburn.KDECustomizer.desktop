@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=KDE Customizer
+GenericName=Theme maker
+Comment=Make and apply complete KDE Plasma themes from one set of colors
+Exec=kdec-gui %f
+Icon=io.github.RJCogburn.KDECustomizer
+Terminal=false
+Categories=Qt;KDE;Settings;DesktopSettings;
+Keywords=theme;colors;plasma;icons;cursors;wallpaper;
+MimeType=application/toml;

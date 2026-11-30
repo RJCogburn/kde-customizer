@@ -1,0 +1,164 @@
+# KDE Customizer — de translation
+msgid ""
+msgstr ""
+"Project-Id-Version: kde-customizer\n"
+"PO-Revision-Date: 2026-11-29 00:00+0000\n"
+"Last-Translator: kde-customizer contributors\n"
+"Language-Team: de\n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Theme"
+msgstr "Design"
+
+msgid "Colors"
+msgstr "Farben"
+
+msgid "Desktop"
+msgstr "Desktop"
+
+msgid "Icons"
+msgstr "Symbole"
+
+msgid "Panels"
+msgstr "Leisten"
+
+msgid "Fonts"
+msgstr "Schriften"
+
+msgid "Effects"
+msgstr "Effekte"
+
+msgid "Tweaks"
+msgstr "Feineinstellungen"
+
+msgid "Start"
+msgstr "Start"
+
+msgid "Recent themes, starting points and installed themes"
+msgstr "Zuletzt verwendete Designs, Ausgangspunkte und installierte Designs"
+
+msgid "New"
+msgstr "Neu"
+
+msgid "Open…"
+msgstr "Öffnen…"
+
+msgid "From Desktop"
+msgstr "Vom Desktop"
+
+msgid "Start a theme from your current desktop: colors, styles, fonts, panels and wallpaper"
+msgstr "Ein Design aus deinem aktuellen Desktop erstellen: Farben, Stile, Schriften, Leisten und Hintergrundbild"
+
+msgid "Save"
+msgstr "Speichern"
+
+msgid "Save As…"
+msgstr "Speichern unter…"
+
+msgid "Undo"
+msgstr "Rückgängig"
+
+msgid "Undo the last change (Ctrl+Z)"
+msgstr "Letzte Änderung rückgängig machen (Strg+Z)"
+
+msgid "Redo"
+msgstr "Wiederholen"
+
+msgid "Redo (Ctrl+Shift+Z)"
+msgstr "Wiederholen (Strg+Umschalt+Z)"
+
+msgid "Build"
+msgstr "Erstellen"
+
+msgid "Write theme files to build/"
+msgstr "Design-Dateien nach build/ schreiben"
+
+msgid "Export…"
+msgstr "Exportieren…"
+
+msgid "Pack a shareable .tar.gz with the wallpaper (the arrow: for the KDE Store)"
+msgstr "Ein teilbares .tar.gz mit dem Hintergrundbild packen (der Pfeil: für den KDE Store)"
+
+msgid "Replace panels"
+msgstr "Leisten ersetzen"
+
+msgid "Apply to desktop"
+msgstr "Auf den Desktop anwenden"
+
+msgid "Build, install and apply to your live desktop (you get 20 seconds to keep or undo it)"
+msgstr "Erstellen, installieren und auf den laufenden Desktop anwenden (20 Sekunden zum Behalten oder Rückgängigmachen)"
+
+msgid "Undo Apply"
+msgstr "Anwenden rückgängig"
+
+msgid "Installed…"
+msgstr "Installiert…"
+
+msgid "See and remove the themes kde-customizer has installed"
+msgstr "Die von kde-customizer installierten Designs ansehen und entfernen"
+
+msgid "Make a complete Plasma theme (colors, panels, icons, cursors, title bars, login screen and more) from one set of colors. Start from one of these, or from scratch."
+msgstr "Ein vollständiges Plasma-Design (Farben, Leisten, Symbole, Mauszeiger, Titelleisten, Anmeldebildschirm und mehr) aus einem Satz Farben erstellen. Beginne mit einem dieser Designs oder von Grund auf."
+
+msgid "Recent themes"
+msgstr "Zuletzt verwendete Designs"
+
+msgid "Starting points"
+msgstr "Ausgangspunkte"
+
+msgid "New theme"
+msgstr "Neues Design"
+
+msgid "Start from the default colors"
+msgstr "Mit den Standardfarben beginnen"
+
+msgid "From my desktop"
+msgstr "Von meinem Desktop"
+
+msgid "Start from what your desktop looks like now: colors, styles, fonts, panels and wallpaper"
+msgstr "Mit dem aktuellen Aussehen deines Desktops beginnen: Farben, Stile, Schriften, Leisten und Hintergrundbild"
+
+msgid "From a picture…"
+msgstr "Aus einem Bild…"
+
+msgid "Pick an image (a photo, artwork, a wallpaper): the theme takes its colors and uses it as the wallpaper"
+msgstr "Ein Bild wählen (Foto, Kunstwerk, Hintergrundbild): das Design übernimmt seine Farben und nutzt es als Hintergrundbild"
+
+msgid "Open a theme file (.toml) — or drop one, or a shared .tar.gz, on this window"
+msgstr "Eine Design-Datei (.toml) öffnen – oder eine, oder ein geteiltes .tar.gz, auf dieses Fenster ziehen"
+
+msgid "Theme gallery…"
+msgstr "Design-Galerie…"
+
+msgid "Browse themes other people made and install one"
+msgstr "Designs anderer Leute ansehen und eines installieren"
+
+msgid "Theme playlist…"
+msgstr "Design-Wiedergabeliste…"
+
+msgid "Let your themes take turns: a different one every day, hour or week"
+msgstr "Deine Designs wechseln sich ab: jeden Tag, jede Stunde oder jede Woche ein anderes"
+
+msgid "Sync themes…"
+msgstr "Designs synchronisieren…"
+
+msgid "Have your themes on every computer: a synced folder or a git repository"
+msgstr "Deine Designs auf jedem Computer: ein synchronisierter Ordner oder ein Git-Repository"
+
+msgid "Install a shared theme…"
+msgstr "Ein geteiltes Design installieren…"
+
+msgid "Install a theme someone exported for you (.tar.gz)"
+msgstr "Ein Design installieren, das jemand für dich exportiert hat (.tar.gz)"
+
+msgid "Installed themes…"
+msgstr "Installierte Designs…"
+
+msgid "Setup check"
+msgstr "Einrichtung prüfen"
+
+msgid "Which optional parts work on this computer, and how to install the ones that don't"
+msgstr "Welche optionalen Teile auf diesem Computer funktionieren und wie man die fehlenden installiert"

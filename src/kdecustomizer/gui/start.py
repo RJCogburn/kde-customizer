@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import __version__, installed, library, spec
+from ..i18n import _
 from .preview import Preview
 
 THUMB = QSize(256, 160)
@@ -25,8 +26,13 @@ def thumbnail(path: Path, renderer: Preview) -> QPixmap:
     except OSError:
         return QPixmap()
     if key not in _cache:
-        renderer.show_theme(spec.load(path))
-        _cache[key] = renderer.grab().scaled(THUMB, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        from .. import screenshots
+        shot = screenshots.path_for(path)
+        pm = QPixmap(str(shot)) if shot else QPixmap()
+        if pm.isNull():
+            renderer.show_theme(spec.load(path))
+            pm = renderer.grab()
+        _cache[key] = pm.scaled(THUMB, Qt.KeepAspectRatio, Qt.SmoothTransformation)
     return _cache[key]
 
 
@@ -100,6 +106,7 @@ class StartPage(QWidget):
     about = Signal()
     gallery = Signal()               # themes other people shared
     playlist = Signal()              # themes taking turns on a schedule
+    sync = Signal()                  # themes on every computer
     update = Signal()                # update to the new version
 
     def __init__(self):
@@ -128,8 +135,8 @@ class StartPage(QWidget):
         th.addWidget(self.version, 0, Qt.AlignBottom)
         th.addStretch()
         v.addLayout(th)
-        sub = QLabel("Make a complete Plasma theme (colors, panels, icons, cursors, title bars, login screen and "
-                     "more) from one set of colors. Start from one of these, or from scratch.")
+        sub = QLabel(_("Make a complete Plasma theme (colors, panels, icons, cursors, title bars, login screen and "
+                       "more) from one set of colors. Start from one of these, or from scratch."))
         sub.setWordWrap(True)
         v.addWidget(sub)
 
@@ -209,23 +216,25 @@ class StartPage(QWidget):
 
         row = QHBoxLayout()
         for text, icon, sig, tip in [
-            ("New theme", "document-new", self.new_theme, "Start from the default colors"),
-            ("From my desktop", "camera-photo", self.from_desktop,
-             "Start from what your desktop looks like now: colors, styles, fonts, panels and wallpaper"),
-            ("From a picture…", "viewimage", self.from_image,
-             "Pick an image (a photo, artwork, a wallpaper): the theme takes its colors and uses it as the wallpaper"),
-            ("Open…", "document-open", self.open_file,
-             "Open a theme file (.toml) — or drop one, or a shared .tar.gz, on this window"),
-            ("Theme gallery…", "get-hot-new-stuff", self.gallery,
-             "Browse themes other people made and install one"),
-            ("Theme playlist…", "media-playlist-repeat", self.playlist,
-             "Let your themes take turns: a different one every day, hour or week"),
-            ("Install a shared theme…", "document-import", self.install_shared,
-             "Install a theme someone exported for you (.tar.gz)"),
-            ("Installed themes…", "preferences-desktop-theme-global", self.manage,
-             "See and remove the themes kde-customizer has installed"),
-            ("Setup check", "tools-report-bug", self.setup_check,
-             "Which optional parts work on this computer, and how to install the ones that don't"),
+            (_("New theme"), "document-new", self.new_theme, _("Start from the default colors")),
+            (_("From my desktop"), "camera-photo", self.from_desktop,
+             _("Start from what your desktop looks like now: colors, styles, fonts, panels and wallpaper")),
+            (_("From a picture…"), "viewimage", self.from_image,
+             _("Pick an image (a photo, artwork, a wallpaper): the theme takes its colors and uses it as the wallpaper")),
+            (_("Open…"), "document-open", self.open_file,
+             _("Open a theme file (.toml) — or drop one, or a shared .tar.gz, on this window")),
+            (_("Theme gallery…"), "get-hot-new-stuff", self.gallery,
+             _("Browse themes other people made and install one")),
+            (_("Theme playlist…"), "media-playlist-repeat", self.playlist,
+             _("Let your themes take turns: a different one every day, hour or week")),
+            (_("Sync themes…"), "folder-sync", self.sync,
+             _("Have your themes on every computer: a synced folder or a git repository")),
+            (_("Install a shared theme…"), "document-import", self.install_shared,
+             _("Install a theme someone exported for you (.tar.gz)")),
+            (_("Installed themes…"), "preferences-desktop-theme-global", self.manage,
+             _("See and remove the themes kde-customizer has installed")),
+            (_("Setup check"), "tools-report-bug", self.setup_check,
+             _("Which optional parts work on this computer, and how to install the ones that don't")),
         ]:
             b = QPushButton(QIcon.fromTheme(icon), text)
             b.setToolTip(tip)
@@ -236,14 +245,14 @@ class StartPage(QWidget):
         row.addStretch()
         v.addLayout(row)
 
-        self.recent_label = self._heading("Recent themes", v)
+        self.recent_label = self._heading(_("Recent themes"), v)
         self.recent = Cards()
         self.recent.itemClicked.connect(lambda it: self.open_path.emit(it.data(Qt.UserRole)))
         self.recent.setContextMenuPolicy(Qt.CustomContextMenu)
         self.recent.customContextMenuRequested.connect(self._recent_menu)
         v.addWidget(self.recent)
 
-        self._heading("Starting points", v)
+        self._heading(_("Starting points"), v)
         self.starters = Cards()
         self.starters.itemClicked.connect(lambda it: self.open_starter.emit(it.data(Qt.UserRole)))
         v.addWidget(self.starters)

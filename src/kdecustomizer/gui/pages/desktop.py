@@ -158,6 +158,18 @@ class DesktopPage(FormHelpers):
     def _desktop_other_apps(self, v) -> None:
         """Desktop › Other terminals and editors."""
         f = self._group("Other apps", v)
+        row = QHBoxLayout()
+        self.term_opacity = QSpinBox(minimum=50, maximum=100, suffix=" %")
+        self.term_opacity.setToolTip("How solid terminal backgrounds are (Konsole, kitty, Ghostty, Alacritty); "
+                                     "100 % = not see-through")
+        self.term_opacity.valueChanged.connect(self.changed)
+        self.term_blur = QCheckBox("Blur behind")
+        self.term_blur.setToolTip("Blur what shows through a see-through terminal")
+        self.term_blur.toggled.connect(self.changed)
+        row.addWidget(self.term_opacity)
+        row.addWidget(self.term_blur)
+        row.addStretch()
+        f.addRow("Terminal background", row)
         note = QLabel("Matching colors for these apps, when they are installed.")
         note.setWordWrap(True)
         note.setStyleSheet("color: palette(placeholder-text)")
@@ -184,6 +196,8 @@ class DesktopPage(FormHelpers):
             ("spotify", "Spotify (Spicetify)", "A Spicetify color scheme, applied when spicetify is installed"),
             ("obsidian", "Obsidian", "A CSS snippet in each vault, turned on"),
             ("telegram", "Telegram Desktop", "A theme file; open it in Telegram to use it"),
+            ("heroic", "Heroic Games Launcher", "A custom theme; pick kde-customizer in its Accessibility settings "
+                                               "(Lutris and other GTK launchers already follow the KDE colors)"),
             ("starship", "Starship prompt", "A palette in starship.toml (also the standard color names)"),
             ("fastfetch", "fastfetch", "Colors, only when fastfetch has no config of its own"),
         ]:
