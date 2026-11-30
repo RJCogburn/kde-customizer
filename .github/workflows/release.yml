@@ -311,10 +311,10 @@ jobs:
           path: dist
       - uses: actions/download-artifact@v8
         with:
-          name: kde-customizer.flatpak-x86_64
+          name: kde-customizer-x86_64.flatpak       # the flatpak-builder action's artifact name
           path: flatpak
       - name: Flatpak bundle
-        run: mv flatpak/kde-customizer.flatpak "dist/KDE_Customizer-${GITHUB_REF_NAME#v}-x86_64.flatpak"
+        run: ls -l flatpak && mv flatpak/*.flatpak "dist/KDE_Customizer-${GITHUB_REF_NAME#v}-x86_64.flatpak"
       - name: Checksums (with the Arch package and the Flatpak)
         run: cd dist && sha256sum KDE_Customizer-*.AppImage KDE_Customizer-*.flatpak kde-customizer* | grep -v '\.sha256' > SHA256SUMS && cat SHA256SUMS
       - name: Attach to the release
