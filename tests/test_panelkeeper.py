@@ -68,6 +68,23 @@ def test_waits_for_plasma_and_forgets_removed_panels():
     assert 436 not in st.home                             # stable and still gone: removed
 
 
+def test_full_checks_only_when_they_can_matter():
+    st = pk.State(changed=0.0)
+    settle = pk.STABLE + pk.SETTLE * pk.INTERVAL
+    assert pk.full_check_due(st, 10, 0, 0)                          # right after startup / a monitor change
+    quiet = settle + 1
+    assert not pk.full_check_due(st, quiet, quiet - 10, 0)          # all quiet: /sys only
+    assert pk.full_check_due(st, quiet, quiet - pk.FULL_EVERY, 0)   # but a full look once a minute
+    assert pk.full_check_due(st, quiet, quiet - 10, quiet + 50)     # a connector changed lately
+    st.wrong[436] = 1
+    assert pk.full_check_due(st, quiet, quiet - 10, 0)              # a panel is waiting to go back
+
+
+def test_connectors_reads_sys():
+    for c in pk.connectors():
+        assert len(c) == 4 and c[0]
+
+
 def test_state_round_trips(tmp_path):
     st = pk.State(home={1: "A", 2: "B"}, displaced={2})
     pk.save_state(st)
