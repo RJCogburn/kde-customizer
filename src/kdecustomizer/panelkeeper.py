@@ -3,7 +3,8 @@
 Monitors that power down can disconnect completely (the cable "unplugged" as far as the system knows). Plasma then
 shows that screen's panels on a remaining screen and, after the monitor comes back, often leaves them there: two
 panels on one screen, none on the other. This is a setting of this computer, not of a theme (a shared theme never
-installs a background service): a systemd user unit runs `kdec panel-keeper run`, which checks every few seconds.
+installs a background service): a systemd user unit runs `kdec panel-keeper run`. It reads the display
+connectors in /sys every few seconds, and asks KScreen and Plasma only while something is changing, or once a minute.
 
 Every panel gets a *home* monitor (by its EDID name, e.g. "DELL S3422DWG", so cables and ports don't matter):
 - a panel on a monitor while all monitors have been stable for a while -> that monitor is its home (so moving a
@@ -30,6 +31,7 @@ from pathlib import Path
 UNIT = "kdec-panel-keeper"
 APPLETSRC = "plasma-org.kde.plasma.desktop-appletsrc"
 INTERVAL = 10.0         # seconds between checks
+FULL_EVERY = 60.0       # seconds between full checks while no monitor is coming or going
 SETTLE = 3              # checks in a row a displaced panel must be away (its monitor back) before it's moved
 STABLE = 90.0           # seconds without monitor changes before a move is taken as the user's own
 
@@ -82,6 +84,21 @@ def monitors() -> dict[str, tuple[int, int]]:
             name, n = f"{base} #{n}", n + 1
         out[name] = (o["pos"]["x"], o["pos"]["y"])
     return out
+
+
+def connectors() -> tuple[tuple[str, ...], ...]:
+    """Each display connector's status, enabled and power state, straight from /sys (no programs run): a cheap
+    way to notice a monitor coming, going or sleeping between full checks."""
+    out = []
+    for d in sorted(glob.glob("/sys/class/drm/card*-*")):
+        vals = [os.path.basename(d)]
+        for f in ("status", "enabled", "dpms"):
+            try:
+                vals.append(Path(d, f).read_text().strip())
+            except OSError:
+                vals.append("")
+        out.append(tuple(vals))
+    return tuple(out)
 
 
 _SHELL_JS = ("var s = []; for (var i = 0; i < screenCount; i++) { var g = screenGeometry(i); s.push([g.x, g.y]); } "
@@ -212,12 +229,28 @@ def check_once(st: State, now: float, dry_run: bool = False) -> dict[int, int]:
     return moves
 
 
+def full_check_due(st: State, now: float, last_full: float, busy_until: float) -> bool:
+    """A full check (kscreen-doctor plus a script in plasmashell) every `INTERVAL` while it can matter: monitors
+    changed lately (by /sys or by the last full check) or a panel is waiting to go back; else every `FULL_EVERY`,
+    which still notices panels you move."""
+    return bool(st.wrong) or now < busy_until or now - st.changed < STABLE + SETTLE * INTERVAL \
+        or now - last_full >= FULL_EVERY
+
+
 def run(dry_run: bool = False, interval: float = INTERVAL) -> None:
-    """The service: check forever."""
+    """The service: check forever, reading /sys every `interval` and the desktop when `full_check_due()`."""
     st = load_state()
     st.changed = time.monotonic()           # treat startup (login, wake-up) as a monitor change
+    seen, last_full, busy_until = connectors(), float("-inf"), 0.0
     while True:
-        moves = check_once(st, time.monotonic(), dry_run)
+        now, cur = time.monotonic(), connectors()
+        if cur != seen:                     # a monitor came, went or slept: check closely until it settles
+            seen, busy_until = cur, now + STABLE + SETTLE * interval
+        if not full_check_due(st, now, last_full, busy_until):
+            time.sleep(interval)
+            continue
+        last_full = now
+        moves = check_once(st, now, dry_run)
         save_state(st)
         if moves:
             print("moved " + ", ".join(f"panel {p} to screen {s}" for p, s in moves.items()), flush=True)
