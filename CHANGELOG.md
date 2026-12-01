@@ -5,6 +5,8 @@ What changed in each release of KDE Customizer. Downloads for every version are 
 
 ## Unreleased
 
+## 0.1.36 — 2026-11-30
+
 - **Panel keeper uses less CPU:** it reads the display connectors in /sys every 10 seconds and asks KScreen
   and Plasma only while a monitor is coming, going or settling, or once a minute (was every 10 seconds). About an
   eighth of the CPU time it used before.
