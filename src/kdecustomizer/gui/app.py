@@ -158,6 +158,7 @@ class Main(ThemePage, ColorsPage, DesktopPage, PanelsPage, FontsPage, MotionPage
         self.start.setup_check.connect(self.setup_check)
         self.start.install_shared.connect(lambda: self.install_shared(None))
         self.start.choose_ai.connect(self._choose_ai)
+        self.start.install_kvantum.connect(self._install_kvantum)
         self.start.about.connect(self.about)
         self.start.gallery.connect(self.gallery)
         self.start.playlist.connect(self.theme_playlist)

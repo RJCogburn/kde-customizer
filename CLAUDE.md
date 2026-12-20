@@ -216,6 +216,10 @@ Recover/Discard banner. Apply: `gui/apply_summary.py` lists `always()` + skippab
 (`build.SKIP_PARTS`, `--no-*`; skipped = untouched, not undone; unticked remembered in QSettings per theme id).
 `gui/setup_dialog.py` = `doctor.py` (`kdec doctor`: optional tools + per-distro install commands from os-release),
 rows filled from `doctor.run_iter()` on a QThread (don't name it `self.thread`: QObject.thread() exists).
+One-click installs: `doctor.install_argv(pkg)` (pkexec + pacman/apt-get/dnf/zypper; only `ONE_CLICK` packages)
+→ `gui/install_package.install()` (QProcess, `installed()` re-checks). Used by the start page's Kvantum banner
+(QSettings `start/hide_kvantum`), Apply summary, Desktop › App style, Setup check rows (`Check.package`).
+Kvantum can't be bundled (a Qt plugin loaded by every app; must match the system Qt).
 Apply builds first, then the summary: `build.unchanged_system_parts()` (login/boot hash = `build.tree_hash`, computed
 in Python and written into install.sh as a literal) says when no password is needed. install.sh ends by writing
 `build.spec_hash(original theme)` to `$STATE/installed-<Slug>`; `installed.outdated()` compares recent specs with it

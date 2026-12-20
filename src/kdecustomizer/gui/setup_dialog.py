@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import doctor
+from ..i18n import _
 
 
 class _Checker(QObject):
@@ -70,7 +71,9 @@ class SetupDialog(QDialog):
         self.grid.setColumnStretch(1, 1)
         self.grid.setVerticalSpacing(10)
         self.rows: dict[str, tuple[QLabel, QLabel]] = {}
+        self.row_of: dict[str, int] = {}
         for row, (key, label) in enumerate(doctor.ORDER):
+            self.row_of[key] = row
             icon = QLabel()
             icon.setPixmap(QIcon.fromTheme("view-refresh").pixmap(22, 22))
             self.grid.addWidget(icon, row, 0, Qt.AlignTop)
@@ -117,6 +120,11 @@ class SetupDialog(QDialog):
         fix = f"<br><code style='white-space:pre'>{html.escape(c.fix)}</code>" if c.fix else ""
         text.setText(f"<b>{html.escape(c.label)}</b> — {html.escape(c.purpose)}<br>"
                      f"<span style='color:palette(placeholder-text)'>{html.escape(c.detail)}</span>{fix}")
+        if not c.ok and c.package and c.key in self.row_of and doctor.install_argv(c.package, self.family):
+            b = QPushButton(QIcon.fromTheme("download"), _("Install"))
+            b.setToolTip(_("Install it with your package manager (asks for your password)"))
+            b.clicked.connect(lambda checked=False, p=c.package: self._install(p))
+            self.grid.addWidget(b, self.row_of[c.key], 2, Qt.AlignTop)
 
     def _extra_row(self, key: str) -> tuple[QLabel, QLabel]:
         row = self.grid.rowCount()
@@ -139,6 +147,11 @@ class SetupDialog(QDialog):
             self.checking.quit()
             self.checking.wait()
         super().done(r)
+
+    def _install(self, package: str) -> None:
+        from .install_package import install
+        if install(self, package):
+            self.refresh()
 
     def _copy(self) -> None:
         QGuiApplication.clipboard().setText("\n".join(doctor.commands(self.checks)))

@@ -181,6 +181,13 @@ class DesktopActions:
     def setup_check(self) -> None:
         from .setup_dialog import SetupDialog
         SetupDialog(self, [self.icons_tab.url.text().strip()]).exec()
+        self.start.show_kvantum_bar()               # it may have been installed from there
+
+    def _install_kvantum(self) -> None:
+        """Start page "Install Kvantum": the package manager through pkexec."""
+        from .install_package import install
+        if install(self, "kvantum"):
+            self.start.show_kvantum_bar()
 
     def update_app(self) -> None:
         """Check for a new version now; Update now downloads and replaces this copy, then offers a restart."""

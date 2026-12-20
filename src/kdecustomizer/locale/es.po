@@ -100,8 +100,59 @@ msgstr "Instalados…"
 msgid "See and remove the themes kde-customizer has installed"
 msgstr "Ver y quitar los temas que instaló kde-customizer"
 
+msgid "Install Kvantum"
+msgstr "Instalar Kvantum"
+
+msgid "Install it with your package manager (asks for your password), so this Apply styles apps too"
+msgstr "Instalarlo con el gestor de paquetes (pide tu contraseña), para que esta aplicación también dé estilo a los programas"
+
+msgid "Kvantum is installed: apps get the theme's style."
+msgstr "Kvantum está instalado: los programas reciben el estilo del tema."
+
+msgid "The password window was closed."
+msgstr "Se cerró la ventana de contraseña."
+
+msgid "The package manager stopped with an error (shown below)."
+msgstr "El gestor de paquetes se detuvo con un error (abajo)."
+
+msgid "Copy command"
+msgstr "Copiar comando"
+
+msgid "Install {}"
+msgstr "Instalar {}"
+
+msgid "Installing {} with your package manager. Enter your password when asked."
+msgstr "Instalando {} con el gestor de paquetes. Escribe tu contraseña cuando se te pida."
+
+msgid "{} can't be installed from here on this system. Run this in a terminal, then try again:"
+msgstr "{} no se puede instalar desde aquí en este sistema. Ejecuta esto en una terminal y vuelve a intentarlo:"
+
+msgid "{} is installed."
+msgstr "{} está instalado."
+
+msgid "{} wasn't installed."
+msgstr "{} no se instaló."
+
+msgid "Install it with your package manager (asks for your password)"
+msgstr "Instalarlo con el gestor de paquetes (pide tu contraseña)"
+
+msgid "Kvantum is installed: apps get the theme's style when you apply it."
+msgstr "Kvantum está instalado: los programas reciben el estilo del tema al aplicarlo."
+
+msgid "Install"
+msgstr "Instalar"
+
 msgid "Make a complete Plasma theme (colors, panels, icons, cursors, title bars, login screen and more) from one set of colors. Start from one of these, or from scratch."
 msgstr "Crea un tema completo de Plasma (colores, paneles, iconos, cursores, barras de título, pantalla de inicio de sesión y más) a partir de un conjunto de colores. Empieza con uno de estos o desde cero."
+
+msgid "<b>Install Kvantum for the full look.</b> Most themes here also color the apps' buttons, menus and tabs, which needs Kvantum (a free package from your distribution). Without it, apps keep their usual style."
+msgstr "<b>Instala Kvantum para el aspecto completo.</b> La mayoría de los temas también colorean los botones, menús y pestañas de los programas, lo que necesita Kvantum (un paquete libre de tu distribución). Sin él, los programas mantienen su estilo habitual."
+
+msgid "Not now"
+msgstr "Ahora no"
+
+msgid "Hide this; Setup check can install it later"
+msgstr "Ocultar; la comprobación de configuración puede instalarlo más tarde"
 
 msgid "Recent themes"
 msgstr "Temas recientes"

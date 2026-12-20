@@ -103,6 +103,7 @@ class StartPage(QWidget):
     setup_check = Signal()
     install_shared = Signal()        # a theme someone exported (.tar.gz)
     choose_ai = Signal()             # first run: pick the AI for Design with AI
+    install_kvantum = Signal()       # first run: Kvantum missing (themes with a generated app style need it)
     about = Signal()
     gallery = Signal()               # themes other people shared
     playlist = Signal()              # themes taking turns on a schedule
@@ -214,6 +215,32 @@ class StartPage(QWidget):
         ah.addWidget(b)
         v.addWidget(self.ai_bar)
 
+        # first run: Kvantum missing — the starters and most shared themes draw apps with it
+        self.kvantum_bar = QFrame()
+        self.kvantum_bar.setObjectName("kvbar")
+        self.kvantum_bar.setStyleSheet("#kvbar { background: rgba(246, 116, 0, 0.12); border: 1px solid "
+                                       "rgba(246, 116, 0, 0.55); border-radius: 6px; }")
+        kh = QHBoxLayout(self.kvantum_bar)
+        kh.setContentsMargins(10, 6, 6, 6)
+        icon = QLabel()
+        icon.setPixmap(QIcon.fromTheme("preferences-desktop-theme-applications",
+                                       QIcon.fromTheme("dialog-information")).pixmap(22, 22))
+        kh.addWidget(icon)
+        text = QLabel(_("<b>Install Kvantum for the full look.</b> Most themes here also color the apps' buttons, "
+                        "menus and tabs, which needs Kvantum (a free package from your distribution). Without it, "
+                        "apps keep their usual style."))
+        text.setWordWrap(True)
+        kh.addWidget(text, 1)
+        b = QPushButton(QIcon.fromTheme("download"), _("Install Kvantum"))
+        b.setToolTip(_("Install it with your package manager (asks for your password)"))
+        b.clicked.connect(self.install_kvantum)
+        kh.addWidget(b)
+        b = QPushButton(_("Not now"))
+        b.setToolTip(_("Hide this; Setup check can install it later"))
+        b.clicked.connect(self._no_kvantum)
+        kh.addWidget(b)
+        v.addWidget(self.kvantum_bar)
+
         row = QHBoxLayout()
         for text, icon, sig, tip in [
             (_("New theme"), "document-new", self.new_theme, _("Start from the default colors")),
@@ -267,6 +294,17 @@ class StartPage(QWidget):
         lay.addWidget(area)
         self.refresh()
         self.show_ai_bar()
+        self.show_kvantum_bar()
+
+    def show_kvantum_bar(self) -> None:
+        from .. import system
+        s = QSettings("kdecustomizer", "kdec-gui")
+        self.kvantum_bar.setVisible(not s.value("start/hide_kvantum", False, type=bool)
+                                    and not system.kvantum_installed())
+
+    def _no_kvantum(self) -> None:
+        QSettings("kdecustomizer", "kdec-gui").setValue("start/hide_kvantum", True)
+        self.kvantum_bar.hide()
 
     def show_update(self, version: str, url: str) -> None:
         self.update_url = url

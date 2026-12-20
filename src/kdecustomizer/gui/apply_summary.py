@@ -7,10 +7,11 @@ import shutil
 from pathlib import Path
 
 from PySide6.QtCore import QSettings, Qt
-from PySide6.QtGui import QFont
-from PySide6.QtWidgets import QCheckBox, QDialog, QDialogButtonBox, QLabel, QVBoxLayout
+from PySide6.QtGui import QFont, QIcon
+from PySide6.QtWidgets import QCheckBox, QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
 
 from .. import build, spec, system
+from ..i18n import _
 
 WIDTH = 540
 
@@ -136,7 +137,17 @@ class ApplySummary(QDialog):
         for w in warnings(theme):
             lbl = QLabel("⚠ " + html.escape(w))
             lbl.setWordWrap(True)
-            v.addWidget(lbl)
+            if w.startswith("Kvantum"):
+                row = QHBoxLayout()
+                row.addWidget(lbl, 1)
+                self.kvantum_btn = QPushButton(QIcon.fromTheme("download"), _("Install Kvantum"))
+                self.kvantum_btn.setToolTip(_("Install it with your package manager (asks for your password), "
+                                              "so this Apply styles apps too"))
+                self.kvantum_btn.clicked.connect(lambda checked=False, lbl=lbl: self._install_kvantum(lbl))
+                row.addWidget(self.kvantum_btn, 0, Qt.AlignTop)
+                v.addLayout(row)
+            else:
+                v.addWidget(lbl)
         self.password = QLabel()
         self.password.setWordWrap(True)
         v.addSpacing(6)
@@ -158,6 +169,12 @@ class ApplySummary(QDialog):
         # wrapped labels only know their height for a given width: fix the width, then ask the layout
         self.setFixedWidth(WIDTH)
         self.setFixedHeight(v.totalHeightForWidth(WIDTH))
+
+    def _install_kvantum(self, lbl: QLabel) -> None:
+        from .install_package import install
+        if install(self, "kvantum"):
+            lbl.setText("✓ " + html.escape(_("Kvantum is installed: apps get the theme's style.")))
+            self.kvantum_btn.hide()
 
     def _key(self) -> str:
         return f"apply/skip/{self.theme.id}"

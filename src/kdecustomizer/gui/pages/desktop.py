@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 )
 
 from ... import cursorset, spec, system
+from ...i18n import _
 from ..fields import combo, scroll
 from . import FormHelpers
 
@@ -122,7 +123,19 @@ class DesktopPage(FormHelpers):
                           "fallback style. The theme still includes it for others.")
             note.setWordWrap(True)
             note.setStyleSheet("color: palette(placeholder-text)")
-            f.addRow(note)
+            b = QPushButton(QIcon.fromTheme("download"), _("Install Kvantum"))
+            b.setToolTip(_("Install it with your package manager (asks for your password)"))
+
+            def install_kvantum():
+                from ..install_package import install
+                if install(self, "kvantum"):
+                    note.setText(_("Kvantum is installed: apps get the theme's style when you apply it."))
+                    b.hide()
+            b.clicked.connect(install_kvantum)
+            row = QHBoxLayout()
+            row.addWidget(note, 1)
+            row.addWidget(b)
+            f.addRow(row)
 
     def _desktop_look(self, v) -> None:
         """Desktop › Look."""

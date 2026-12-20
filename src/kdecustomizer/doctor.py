@@ -27,6 +27,10 @@ PACKAGES = {
     "flatpak": "flatpak",
     "papirus": "papirus-icon-theme",
 }
+# distribution family -> package manager command for a one-click install through pkexec (no terminal)
+INSTALL_ARGV = {"arch": ["pacman", "-S", "--needed", "--noconfirm"], "debian": ["apt-get", "install", "-y"],
+                "fedora": ["dnf", "install", "-y"], "suse": ["zypper", "--non-interactive", "install"]}
+ONE_CLICK = {"kvantum", "plymouth", "flatpak", "papirus"}    # installing the package is all they need
 PLASMA_TOOLS = ["kwriteconfig6", "kreadconfig6", "kpackagetool6", "plasma-apply-lookandfeel",
                 "plasma-apply-colorscheme", "qdbus6"]
 IMAGE_AI_URLS = ["http://127.0.0.1:7865", "http://127.0.0.1:8188", "http://127.0.0.1:7860"]  # Fooocus, ComfyUI, A1111
@@ -41,6 +45,7 @@ class Check:
     detail: str = ""        # what was found, or what happens without it
     fix: str = ""           # how to get it (a command where we know one)
     required: bool = False
+    package: str = ""       # key of PACKAGES that fixes it (GUI: an Install button)
 
 
 def distro(os_release: str | Path = "/etc/os-release") -> tuple[str, str | None]:
@@ -64,6 +69,23 @@ def install_command(package: str, family: str | None) -> str:
     if not family or not name:
         return f"install “{spec if isinstance(spec, str) else package}” with your package manager"
     return INSTALL[family].format(name)
+
+
+def package_name(package: str, family: str | None) -> str:
+    spec = PACKAGES[package]
+    return spec if isinstance(spec, str) else spec.get(family or "", "")
+
+
+def install_argv(package: str, family: str | None = None) -> list[str] | None:
+    """pkexec + this distribution's package manager installing `package` (a key of PACKAGES), or None when we
+    don't know how here (unknown distribution, no pkexec, or its package manager missing)."""
+    if family is None:
+        family = distro()[1]
+    name = package_name(package, family) if package in ONE_CLICK else ""
+    argv = INSTALL_ARGV.get(family or "")
+    if not name or not argv or not shutil.which("pkexec") or not shutil.which(argv[0]):
+        return None
+    return ["pkexec", *argv, name]
 
 
 def _image_ai(urls: list[str]) -> tuple[bool, str]:
@@ -116,7 +138,8 @@ def run_iter(image_urls: list[str] | None = None, os_release: str | Path = "/etc
 
     def add(key, label, purpose, ok, found, without, package=None, fix=""):
         return Check(key, label, purpose, ok, found if ok else without,
-                     "" if ok else (fix or (install_command(package, fam) if package else "")))
+                     "" if ok else (fix or (install_command(package, fam) if package else "")),
+                     package="" if ok else (package or ""))
 
     yield add("kvantum", "Kvantum", "app style ([widgets] generate)", system.kvantum_installed(), "installed",
               "apps keep the fallback style (Breeze)", "kvantum")

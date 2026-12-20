@@ -5,6 +5,12 @@ What changed in each release of KDE Customizer. Downloads for every version are 
 
 ## Unreleased
 
+- **Install Kvantum from the app:** most themes also style apps with Kvantum, which comes from your distribution
+  (it can't be bundled: every Qt app loads it, so it must match the system's Qt). When it's missing, the start page
+  says so on first start, and *Install Kvantum* (start page, Apply window, Desktop › App style) installs it with
+  your package manager after asking for your password (Arch, Debian/Ubuntu, Fedora, openSUSE). Setup check has an
+  *Install* button for Kvantum, Plymouth, Flatpak and Papirus icons.
+
 ## 0.1.36 — 2026-11-30
 
 - **Panel keeper uses less CPU:** it reads the display connectors in /sys every 10 seconds and asks KScreen
