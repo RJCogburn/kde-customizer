@@ -28,7 +28,7 @@ find "$Q" -maxdepth 1 -name '*.pyi' -delete
 # Qt libraries and plugins
 rm -rf "$Q"/Qt/{qml,translations}
 for l in Designer DesignerComponents Help Labs Lottie Qml Quick Sql Test UiTools WaylandCompositor \
-         WaylandEglCompositorHwIntegration EglFsKmsSupport EglFSDeviceIntegration; do
+         WaylandEglCompositorHwIntegration EglFsKmsSupport EglFsKmsGbmSupport EglFSDeviceIntegration; do
     rm -f "$Q"/Qt/lib/libQt6"$l"*.so*
 done
 rm -rf "$Q"/Qt/plugins/{designer,qmltooling,sqldrivers,egldeviceintegrations,wayland-graphics-integration-server,vectorimageformats}
