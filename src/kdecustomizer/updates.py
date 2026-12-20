@@ -104,11 +104,11 @@ def _owner(path: str) -> str | None:
 
 
 def kind(prefix: str | Path | None = None, here: str | None = None) -> str:
-    """"flatpak" | "appimage" | "tarball" | "deb" | "rpm" | "arch" | "source" (a checkout, `pip install -e`) |
-    "pip"."""
+    """"flatpak" (from Flathub: it updates itself) | "flatpak-bundle" (our release's .flatpak file) | "appimage" |
+    "tarball" | "deb" | "rpm" | "arch" | "source" (a checkout, `pip install -e`) | "pip"."""
     from . import hostbridge
     if hostbridge.in_flatpak():
-        return "flatpak"
+        return "flatpak" if _flatpak_origin(hostbridge.app_id()) == "flathub" else "flatpak-bundle"
     if os.environ.get("APPIMAGE"):
         return "appimage"
     if self_managed(prefix):
@@ -120,13 +120,24 @@ def kind(prefix: str | Path | None = None, here: str | None = None) -> str:
     return {"pacman": "arch", "dpkg": "deb", "rpm": "rpm"}.get(owner or "", "pip")
 
 
-KIND_NAMES = {"flatpak": "Flatpak", "appimage": "AppImage", "tarball": "tarball", "deb": ".deb package", "rpm": ".rpm package",
-              "arch": "Arch package", "source": "from source", "pip": "pip install"}
+KIND_NAMES = {"flatpak": "Flatpak", "flatpak-bundle": "Flatpak bundle", "appimage": "AppImage", "tarball": "tarball",
+              "deb": ".deb package", "rpm": ".rpm package", "arch": "Arch package", "source": "from source",
+              "pip": "pip install"}
+
+
+def _flatpak_origin(app_id: str) -> str:
+    """The remote a Flatpak app came from ("<name>-origin" for one installed from a bundle file)."""
+    try:
+        r = subprocess.run(["flatpak", "info", "--show-origin", app_id], capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return r.stdout.strip()
 
 
 def asset_for(k: str, version: str) -> str | None:
     """The release file that updates an install of kind `k` (None: not one we download)."""
     return {"appimage": f"KDE_Customizer-{version}-x86_64.AppImage",
+            "flatpak-bundle": f"KDE_Customizer-{version}-x86_64.flatpak",
             "tarball": f"kde-customizer-{version}-x86_64.tar.gz",
             "deb": f"kde-customizer_{version}-1_amd64.deb",
             "rpm": f"kde-customizer-{version}-1.x86_64.rpm",
@@ -240,6 +251,12 @@ def update(rel: dict | None = None, k: str | None = None, progress=lambda done, 
             _run((["pkexec", "sh", str(src / "install.sh"), "--system"] if system
                   else ["sh", str(src / "install.sh")]), timeout=600)
             new = str((Path("/opt") if system else Path.home() / ".local/opt") / "kde-customizer/bin/kdec-gui")
+        elif k == "flatpak-bundle":
+            # the host's flatpak (through hostbridge) installs the new bundle over this one, for this user
+            log("installing the new Flatpak")
+            _run(["flatpak", "install", "--user", "-y", "--noninteractive", "--bundle", str(got)], timeout=900)
+            from . import hostbridge
+            new = f"flatpak run {hostbridge.app_id()}"
         else:
             log("installing (asks for the admin password)")
             os.chmod(tmp, 0o755)            # the package manager runs as root but some drop privileges to read it

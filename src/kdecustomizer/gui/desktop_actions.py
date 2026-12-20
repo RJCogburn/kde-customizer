@@ -193,7 +193,8 @@ class DesktopActions:
         """Close (asking about unsaved changes), then start the new version."""
         from PySide6.QtCore import QProcess
         if self.close():
-            QProcess.startDetached(command, [])
+            cmd = command.split(" ") if command.startswith("flatpak run ") else [command]
+            QProcess.startDetached(cmd[0], cmd[1:])
 
     def _check_updates(self) -> None:
         """At most once a day (not for source checkouts): look for a newer release on a worker thread."""

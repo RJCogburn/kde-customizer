@@ -85,14 +85,21 @@ def kvantum_installed() -> bool:
 
 
 def login_manager_installed() -> bool:
-    """A greeter `login_screen` can theme is set up (Plasma Login Manager or SDDM): its user exists."""
+    """A greeter `login_screen` can theme is set up (Plasma Login Manager or SDDM): its user exists. In a Flatpak
+    the sandbox has its own user list, so the host's is asked (getent, through hostbridge)."""
     import pwd
+    import shutil
+    import subprocess
+    from . import hostbridge
     for user in ("plasmalogin", "sddm"):
         try:
             pwd.getpwnam(user)
             return True
         except KeyError:
             pass
+        if hostbridge.in_flatpak() and shutil.which("getent") and subprocess.run(
+                ["getent", "passwd", user], capture_output=True, timeout=10).returncode == 0:
+            return True
     return False
 
 
